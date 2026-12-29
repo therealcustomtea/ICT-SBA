@@ -363,3 +363,15 @@ def test_preferences_affect_the_terminal_and_analytics_requires_explicit_consent
         assert "guess" not in event and "secret" not in event
     finally:
         client.close()
+
+
+def test_online_custom_retries_impossible_length(tmp_path: Path) -> None:
+    client = OnlineClient(state_dir=tmp_path)
+    script = Script(["5", "5", "6", "10", "n", "4"])
+    try:
+        name, config = OnlineCLI(
+            client, input_fn=script.input, output_fn=script.output.append
+        ).difficulty()
+        assert name is None and config.code_length == 4 and not config.duplicates_allowed
+    finally:
+        client.close()

@@ -1,121 +1,140 @@
-# Defers type-annotation evaluation to support modern hints safely.
 from __future__ import annotations
 
-# Imports selected names from `pathlib` for use in this module.
+from dataclasses import replace
 from pathlib import Path
 
-# Imports `pytest` so the module can use that dependency.
 import pytest
-
-# Imports selected names from `mastermind_cli` for use in this module.
-from mastermind_cli import CSVScoreStore, ScoreRecord
+from mastermind_cli import CSVScoreStore, MastermindCLI, ScoreRecord
 
 
-# Defines the `record` callable and its typed interface.
 def record(name: str, score: int, attempts: int = 3) -> ScoreRecord:
-    # Returns this result to the caller and ends the current function.
     return ScoreRecord(
-        # Provides the `timestamp` parameter or keyword argument.
         timestamp="2026-07-15T00:00:00+00:00",
-        # Provides the `player_name` parameter or keyword argument.
         player_name=name,
-        # Provides the `mode` parameter or keyword argument.
         mode="solo",
-        # Provides the `difficulty` parameter or keyword argument.
         difficulty="normal",
-        # Provides the `code_maker` parameter or keyword argument.
         code_maker="computer",
-        # Provides the `number_of_colours` parameter or keyword argument.
         number_of_colours=6,
-        # Provides the `code_length` parameter or keyword argument.
         code_length=4,
-        # Provides the `duplicates_allowed` parameter or keyword argument.
         duplicates_allowed=True,
-        # Provides the `attempts_used` parameter or keyword argument.
         attempts_used=attempts,
-        # Provides the `maximum_attempts` parameter or keyword argument.
         maximum_attempts=10,
-        # Provides the `score` parameter or keyword argument.
         score=score,
-        # Provides the `scoring_version` parameter or keyword argument.
         scoring_version="score_v1",
-        # Provides the `result` parameter or keyword argument.
         result="won",
-        # Closes the multiline call, declaration, or collection started above.
     )
 
 
-# Defines the `test_missing_file_and_header_append` callable and its typed interface.
 def test_missing_file_and_header_append(tmp_path: Path) -> None:
-    # Computes and stores `store` for subsequent operations.
     store = CSVScoreStore(tmp_path / "data" / "high_scores.csv")
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert store.read() == []
-    # Calls `store.append` with the supplied values.
     store.append(record("Ada", 1200))
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert store.read() == [record("Ada", 1200)]
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert (
-        # Calls `store.path.read_text` with the supplied values.
         store.path.read_text(encoding="utf-8").splitlines()[0].startswith("timestamp,player_name")
-        # Closes the multiline call, declaration, or collection started above.
     )
 
 
-# Defines the `test_scores_sort_and_skip_malformed_rows` callable and its typed interface.
 def test_scores_sort_and_skip_malformed_rows(tmp_path: Path) -> None:
-    # Computes and stores `store` for subsequent operations.
     store = CSVScoreStore(tmp_path / "scores.csv")
-    # Calls `store.append` with the supplied values.
     store.append(record("Lower", 900))
-    # Calls `store.append` with the supplied values.
     store.append(record("Best", 1200, 4))
-    # Calls `store.append` with the supplied values.
     store.append(record("Best fewer", 1200, 2))
-    # Acquires this managed resource and guarantees cleanup afterward.
     with store.path.open("a", encoding="utf-8") as handle:
-        # Calls `handle.write` with the supplied values.
         handle.write("broken,row\n")
-    # Acquires this managed resource and guarantees cleanup afterward.
     with pytest.warns(RuntimeWarning, match="Skipped malformed score row"):
-        # Computes and stores `records` for subsequent operations.
         records = store.read()
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert [item.player_name for item in records] == ["Best fewer", "Best", "Lower"]
 
 
-# Defines the `test_csv_injection_prevention_and_export` callable and its typed interface.
 def test_csv_injection_prevention_and_export(tmp_path: Path) -> None:
-    # Computes and stores `store` for subsequent operations.
     store = CSVScoreStore(tmp_path / "scores.csv")
-    # Calls `store.append` with the supplied values.
     store.append(record('=HYPERLINK("bad")', 500))
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert "'=HYPERLINK" in store.path.read_text(encoding="utf-8")
-    # Computes and stores `destination` for subsequent operations.
     destination = store.export(tmp_path / "exports" / "copy.csv")
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert destination.exists()
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert len(destination.read_text(encoding="utf-8").splitlines()) == 2
 
 
-# Defines the `test_malformed_header_and_unreadable_path_warn_instead_of_crashing` callable and its
-# typed interface.
 def test_malformed_header_and_unreadable_path_warn_instead_of_crashing(tmp_path: Path) -> None:
-    # Computes and stores `malformed` for subsequent operations.
     malformed = CSVScoreStore(tmp_path / "malformed.csv")
-    # Calls `malformed.path.write_text` with the supplied values.
     malformed.path.write_text("not,the,score,header\n", encoding="utf-8")
-    # Acquires this managed resource and guarantees cleanup afterward.
     with pytest.warns(RuntimeWarning, match="header is malformed"):
-        # Asserts this invariant so an unexpected test state fails immediately.
         assert malformed.read() == []
 
-    # Computes and stores `directory` for subsequent operations.
     directory = CSVScoreStore(tmp_path)
-    # Acquires this managed resource and guarantees cleanup afterward.
     with pytest.warns(RuntimeWarning, match="Could not read local scores"):
-        # Asserts this invariant so an unexpected test state fails immediately.
         assert directory.read() == []
+
+
+@pytest.mark.parametrize("name", ["-Alex", "+Ada", "@Sam", "=A1", "'-Alex", "'Jo", "\tTab", "\rCR"])
+def test_safe_name_round_trip(name: str, tmp_path: Path) -> None:
+    store = CSVScoreStore(tmp_path / "scores.csv")
+    store.append(record(name, 500))
+    assert store.read()[0].player_name == name
+    target = store.export(tmp_path / "copy.csv")
+    assert target.read_bytes() == store.path.read_bytes()
+    assert CSVScoreStore(target).read()[0].player_name == name
+
+
+def test_scores_filter_before_limit_and_history_includes_all_results(tmp_path: Path) -> None:
+    store = CSVScoreStore(tmp_path / "scores.csv")
+    store.append(record("Ada", 800))
+    for index in range(20):
+        store.append(
+            replace(
+                record("Quit", 0, 0),
+                result="abandoned",
+                timestamp=f"2026-08-{index + 1:02}T12:00:00+00:00",
+            )
+        )
+    store.append(
+        replace(record("Loss", 0, 10), result="lost", timestamp="2026-09-01T00:00:00+00:00")
+    )
+    output: list[str] = []
+    app = MastermindCLI(store=store, output_fn=output.append)
+    app.show_scores()
+    assert len(output) == 3 and "Ada" in output[-1]
+    output.clear()
+    app.show_history()
+    assert "Win rate: 4.5%" in output[0]
+    assert len(output) == 22 and "Loss" in output[2] and "Quit" in output[3]
+    assert len(CSVScoreStore(store.export(tmp_path / "copy.csv")).read()) == 22
+
+
+def test_truncated_boolean_and_export_over_history(tmp_path: Path) -> None:
+    store = CSVScoreStore(tmp_path / "scores.csv")
+    store.append(record("Ada", 100))
+    with store.path.open("a", encoding="utf8") as handle:
+        handle.write("2026-10-10,Jo,solo,easy,computer,5,4\n")
+    with pytest.warns(RuntimeWarning, match="Skipped malformed"):
+        assert len(store.read()) == 1
+    with pytest.raises(OSError, match="different file"):
+        store.export(store.path)
+
+
+def test_unreadable_source_keeps_existing_export(tmp_path: Path) -> None:
+    target = tmp_path / "copy.csv"
+    target.write_text("previous export", encoding="utf8")
+    store = CSVScoreStore(tmp_path / "source.csv")
+    store.path.write_bytes(b"\xff")
+    with pytest.raises(UnicodeError):
+        store.export(target)
+    assert target.read_text(encoding="utf8") == "previous export"
+
+
+def test_equal_score_and_attempts_use_earliest_timestamp(tmp_path: Path) -> None:
+    store = CSVScoreStore(tmp_path / "scores.csv")
+    store.append(record("Later", 900))
+    store.append(replace(record("Earlier", 900), timestamp="2026-07-14T00:00:00+00:00"))
+    assert [row.player_name for row in store.read()] == ["Earlier", "Later"]
+
+
+def test_desktop_scores_survive_separate_sessions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "data" / "high_scores.csv"
+    monkeypatch.setenv("MASTERMIND_SCORE_PATH", str(path))
+    CSVScoreStore().append(record("Ada", 900))
+    assert CSVScoreStore().read() == [record("Ada", 900)]
+    assert CSVScoreStore(tmp_path / "custom.csv").read() == []

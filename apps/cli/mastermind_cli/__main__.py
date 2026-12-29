@@ -1,15 +1,15 @@
-# Defers annotation evaluation so modern type hints work without runtime lookups.
+"""Run the local client and load online dependencies only on request."""
+
 from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-# Imports selected names from `.app` for use in this module.
 from .app import MastermindCLI
+from .localization import translate_local
 
 
-# Defines the `main` function and begins its typed parameter list.
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Cipherboard local and online terminal client")
     parser.add_argument("--online", action="store_true", help="Open the complete online menu")
@@ -25,14 +25,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--allow-http", action="store_true", help="Permit unencrypted HTTP on a trusted LAN"
     )
-    parser.add_argument("--locale", choices=("en", "zh-Hant"), help="Online interface language")
+    parser.add_argument("--locale", choices=("en", "zh-Hant"), help="Interface language")
     args = parser.parse_args(argv)
     online_status = 0
 
     def online() -> None:
         nonlocal online_status
-        from .online import OnlineCLI
-        from .online_client import OnlineClient, OnlineError
+        try:
+            from .online import OnlineCLI
+            from .online_client import OnlineClient, OnlineError
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"httpx", "websockets"}:
+                raise
+            print(
+                translate_local(
+                    "Online play requires the full installation. Run uv sync in the repository.",
+                    args.locale or "en",
+                )
+            )
+            online_status = 1
+            return
 
         try:
             client = OnlineClient(
@@ -52,22 +64,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("Check the server origin and private CLI session file permissions.")
             online_status = 1
 
-    # Starts a protected operation whose expected failures are handled below.
     try:
-        # Returns `MastermindCLI().run()` to the caller as this function's result.
         if args.online:
             online()
             return online_status
         return MastermindCLI(online_fn=online, locale=args.locale or "en").run()
-    # Handles the listed exception types so the program can recover safely.
     except (EOFError, KeyboardInterrupt):
-        # Prints this fallback message to the terminal for the current user.
-        print("\nSession ended safely.")
-        # Returns `0` to the caller as this function's result.
+        print(translate_local("\nSession ended safely.", args.locale or "en"))
         return 0
 
 
-# Runs the following entry-point block only when this file is executed directly.
 if __name__ == "__main__":
-    # Raises the specified exception to report an invalid or failed operation.
     raise SystemExit(main())

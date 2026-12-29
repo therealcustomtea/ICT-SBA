@@ -9,7 +9,11 @@ uv sync --frozen --all-extras
 uv run python -m mastermind_cli
 ```
 
-The original options 1–5 are preserved. Option **6** opens online features. To open that menu directly:
+For offline play you can also run `python submission/5B_04_Chan_Yu_Shing/5B_04_Chan_Yu_Shing_main.py` directly. The launcher and extracted ZIP locate their own packages. Scores live in `data/high_scores.csv` under the checkout or extracted folder, regardless of the launch directory. An installed wheel uses `~/.cipherboard/high_scores.csv`. The desktop installer sets `MASTERMIND_SCORE_PATH` to keep scores in the installation’s persistent data folder. To retain scores from a different working folder, copy the old CSV into the new location before playing. Keep any existing files backed up.
+
+Option **2** ranks wins in separate regular and daily tables. Option **4** exports every valid result. Option **7** displays the latest 20 matches and counts all games, including quits, in the win rate. Option **8** starts a replayable local UTC puzzle with up to 60 time bonus points. Its public seed, results and bonus stay separate from the official online daily challenge.
+
+Option **6** opens online features. To open that menu directly:
 
 ```bash
 docker compose up -d mongo redis mailpit api
