@@ -1,16 +1,11 @@
-# Defers type-annotation evaluation to support modern hints safely.
 from __future__ import annotations
 
-# Imports selected names from `pathlib` for use in this module.
+import warnings
+from getpass import GetPassWarning
 from pathlib import Path
 
-# Imports `pytest` so the module can use that dependency.
 import pytest
-
-# Imports selected names from `mastermind_cli` for use in this module.
 from mastermind_cli import CSVScoreStore, MastermindCLI
-
-# Imports selected names from `mastermind_cli` for use in this module.
 from mastermind_cli import __main__ as cli_main
 from mastermind_cli.terminal import RESET, format_code, supports_colour
 
@@ -23,23 +18,15 @@ class FakeTerminal:
         return self.interactive
 
 
-# Defines the `ScriptedIO` class and its related behavior.
 class ScriptedIO:
-    # Defines the `__init__` callable and its typed interface.
     def __init__(self, values: list[str]) -> None:
-        # Computes and stores `self.values` for subsequent operations.
         self.values = iter(values)
-        # Computes and stores `self.output` for subsequent operations.
         self.output: list[str] = []
 
-    # Defines the `input` callable and its typed interface.
     def input(self, _prompt: str) -> str:
-        # Returns this result to the caller and ends the current function.
         return next(self.values)
 
-    # Defines the `print` callable and its typed interface.
     def print(self, value: str) -> None:
-        # Calls `self.output.append` with the supplied values.
         self.output.append(value)
 
 
@@ -80,180 +67,167 @@ def test_coloured_game_output_styles_palette_and_history_but_preserves_alignment
     assert "\x1b[91mR\x1b[0m" in palette
     assert "\x1b[94mB\x1b[0m" in palette
     assert "\x1b[92mG\x1b[0m" in history
-    assert history.endswith("      3      0")
+    assert history.endswith("      3      0  ●●●")
 
 
-# Defines the `test_menu_handles_invalid_and_exit` callable and its typed interface.
 def test_menu_handles_invalid_and_exit(tmp_path: Path) -> None:
-    # Computes and stores `io` for subsequent operations.
     io = ScriptedIO(["nope", "5"])
-    # Computes and stores `app` for subsequent operations.
     app = MastermindCLI(
-        # Provides the `input_fn` parameter or keyword argument.
         input_fn=io.input,
-        # Provides the `output_fn` parameter or keyword argument.
         output_fn=io.print,
-        # Provides the `store` parameter or keyword argument.
         store=CSVScoreStore(tmp_path / "scores.csv"),
-        # Closes the multiline call, declaration, or collection started above.
     )
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert app.run() == 0
-    # Asserts this invariant so an unexpected test state fails immediately.
-    assert "Enter a number from 1 to 6." in io.output
+    assert "Enter a number from 1 to 8." in io.output
 
 
-# Defines the `test_abandoned_game_is_saved_with_zero_score` callable and its typed interface.
 def test_abandoned_game_is_saved_with_zero_score(tmp_path: Path) -> None:
-    # Computes and stores `io` for subsequent operations.
     io = ScriptedIO(["Player", "2", "quit"])
-    # Computes and stores `store` for subsequent operations.
     store = CSVScoreStore(tmp_path / "scores.csv")
-    # Computes and stores `app` for subsequent operations.
     app = MastermindCLI(input_fn=io.input, output_fn=io.print, store=store)
-    # Calls `app.play_game` with the supplied values.
     app.play_game()
-    # Computes and stores `saved` for subsequent operations.
     saved = store.read()
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert len(saved) == 1
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert saved[0].result == "abandoned"
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert saved[0].score == 0
 
 
-# Defines the `test_human_secret_is_obscured_and_each_valid_guess_shows_full_history` callable and
-# its typed interface.
 def test_human_secret_is_obscured_and_each_valid_guess_shows_full_history(
-    # Declares the typed `tmp_path` data field.
     tmp_path: Path,
-    # Completes the signature and declares the callable return type.
 ) -> None:
-    # Computes and stores `io` for subsequent operations.
     io = ScriptedIO(["Ada", "5", "5", "3", "2", "y", "y", "RRR", "RBG"])
-    # Computes and stores `secret_prompts` for subsequent operations.
     secret_prompts: list[str] = []
 
-    # Defines the `secret_input` callable and its typed interface.
     def secret_input(prompt: str) -> str:
-        # Calls `secret_prompts.append` with the supplied values.
         secret_prompts.append(prompt)
-        # Returns this result to the caller and ends the current function.
         return "RBG"
 
-    # Computes and stores `app` for subsequent operations.
     app = MastermindCLI(
-        # Provides the `input_fn` parameter or keyword argument.
         input_fn=io.input,
-        # Provides the `secret_input_fn` parameter or keyword argument.
         secret_input_fn=secret_input,
-        # Provides the `output_fn` parameter or keyword argument.
         output_fn=io.print,
-        # Provides the `store` parameter or keyword argument.
         store=CSVScoreStore(tmp_path / "scores.csv"),
-        # Closes the multiline call, declaration, or collection started above.
     )
 
-    # Calls `app.play_game` with the supplied values.
     app.play_game()
 
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert secret_prompts == ["Code Maker, enter the secret (input hidden): "]
-    # Asserts this invariant so an unexpected test state fails immediately.
-    assert io.output.count("Attempt  Guess               Black  White") == 2
-    # Asserts this invariant so an unexpected test state fails immediately.
+    assert io.output.count("Attempt  Guess               Black  White  Feedback") == 2
     assert sum(line.lstrip().startswith("1  R R R") for line in io.output) == 2
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert sum(line.lstrip().startswith("2  R B G") for line in io.output) == 1
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert "1 attempt remaining." in io.output
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert "0 attempts remaining." in io.output
 
 
-# Defines the `test_save_failure_warns_without_ending_game` callable and its typed interface.
 def test_save_failure_warns_without_ending_game(
-    # Declares the typed `tmp_path` data field.
     tmp_path: Path,
-    # Supplies this item to the surrounding call or collection.
     monkeypatch: pytest.MonkeyPatch,
-    # Completes the signature and declares the callable return type.
 ) -> None:
-    # Computes and stores `io` for subsequent operations.
     io = ScriptedIO(["Ada", "2", "quit"])
-    # Computes and stores `store` for subsequent operations.
     store = CSVScoreStore(tmp_path / "scores.csv")
 
-    # Defines the `fail_save` callable and its typed interface.
     def fail_save(_record: object) -> None:
-        # Raises this exception to report an invalid or failed operation.
         raise OSError("disk unavailable")
 
-    # Configures this test double for the scenario being verified.
     monkeypatch.setattr(store, "append", fail_save)
-    # Computes and stores `app` for subsequent operations.
     app = MastermindCLI(input_fn=io.input, output_fn=io.print, store=store)
 
-    # Calls `app.play_game` with the supplied values.
     app.play_game()
 
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert "Warning: the result could not be saved (disk unavailable)." in io.output
 
 
-# Defines the `test_export_failure_warns_and_returns_to_caller` callable and its typed interface.
 def test_export_failure_warns_and_returns_to_caller(
-    # Declares the typed `tmp_path` data field.
     tmp_path: Path,
-    # Supplies this item to the surrounding call or collection.
     monkeypatch: pytest.MonkeyPatch,
-    # Completes the signature and declares the callable return type.
 ) -> None:
-    # Computes and stores `io` for subsequent operations.
     io = ScriptedIO(["copy.csv"])
-    # Computes and stores `store` for subsequent operations.
     store = CSVScoreStore(tmp_path / "scores.csv")
 
-    # Defines the `fail_export` callable and its typed interface.
     def fail_export(_destination: object) -> Path:
-        # Raises this exception to report an invalid or failed operation.
         raise OSError("read-only destination")
 
-    # Configures this test double for the scenario being verified.
     monkeypatch.setattr(store, "export", fail_export)
-    # Computes and stores `app` for subsequent operations.
     app = MastermindCLI(input_fn=io.input, output_fn=io.print, store=store)
 
-    # Calls `app.export_scores` with the supplied values.
     app.export_scores()
 
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert "Warning: scores could not be exported (read-only destination)." in io.output
 
 
-# Applies `@pytest.mark.parametrize("exception", [EOFError(), KeyboardInterrupt()])` to configure
-# the declaration immediately below.
 @pytest.mark.parametrize("exception", [EOFError(), KeyboardInterrupt()])
-# Defines the `test_main_handles_interrupted_input_safely` callable and its typed interface.
 def test_main_handles_interrupted_input_safely(
-    # Declares the typed `exception` data field.
     exception: BaseException,
-    # Declares the typed `monkeypatch` data field.
     monkeypatch: pytest.MonkeyPatch,
-    # Declares the typed `capsys` data field.
     capsys: pytest.CaptureFixture[str],
-    # Completes the signature and declares the callable return type.
 ) -> None:
-    # Defines the `interrupt` callable and its typed interface.
     def interrupt(_app: MastermindCLI) -> int:
-        # Raises this exception to report an invalid or failed operation.
         raise exception
 
-    # Configures this test double for the scenario being verified.
     monkeypatch.setattr(MastermindCLI, "run", interrupt)
 
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert cli_main.main([]) == 0
-    # Asserts this invariant so an unexpected test state fails immediately.
     assert "Session ended safely." in capsys.readouterr().out
+
+
+def test_custom_retries_only_length_and_warns_before_visible_input(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("sys.stdin", FakeTerminal(False))
+    io = ScriptedIO(["Ada", "5", "5", "6", "10", "n", "6", "4", "y", "RBGY", "RBYW", "RBGY"])
+    store = CSVScoreStore(tmp_path / "scores.csv")
+    app = MastermindCLI(input_fn=io.input, output_fn=io.print, store=store)
+    app.play_game()
+    (row,) = store.read()
+    assert (row.player_name, row.code_length, row.maximum_attempts) == ("Ada", 4, 10)
+    assert row.result == "won" and row.attempts_used == 2
+    assert any("Input is visible" in line for line in io.output)
+    assert any("R Red | B Blue" in line for line in io.output)
+    assert any("●● ○" in line for line in io.output)
+
+
+def test_local_daily_challenge_saves_separate_wins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("mastermind_cli.app.derive_daily_secret", lambda *_: tuple("RBGY"))
+    io = ScriptedIO(["8", "Ada", "RBGY", "2", "7", "5"])
+    store = CSVScoreStore(tmp_path / "scores.csv")
+    MastermindCLI(input_fn=io.input, output_fn=io.print, store=store).run()
+    (row,) = store.read()
+    assert row.mode == "daily" and row.scoring_version == "local_daily_v1"
+    assert 1420 <= row.score <= 1480
+    assert "Local daily high scores" in io.output
+    assert "Local high scores" not in io.output
+    assert any("Win rate: 100.0%" in line for line in io.output)
+
+
+def test_chinese_palette_and_history(tmp_path: Path) -> None:
+    io = ScriptedIO(["1", "Ada", "4", "quit", "2", "7", "5"])
+    app = MastermindCLI(
+        input_fn=io.input,
+        output_fn=io.print,
+        store=CSVScoreStore(tmp_path / "scores.csv"),
+        locale="zh-Hant",
+    )
+    app.run()
+    assert any("K 黑" in line and "C 青 | M 洋紅" in line for line in io.output)
+    assert "本機尚未有勝利紀錄。" in io.output
+    assert any("勝率" in line and "0.0%" in line for line in io.output)
+
+
+def test_hidden_input_failure_warns_before_reading_visible_secret(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unavailable(_prompt: str) -> str:
+        warnings.warn("No echo control", GetPassWarning, stacklevel=2)
+        pytest.fail("getpass must stop before reading an echoed secret")
+
+    def visible(prompt: str) -> str:
+        assert "visible" in prompt and "scrollback" in messages[-1]
+        return "RGB"
+
+    messages: list[str] = []
+    monkeypatch.setattr("sys.stdin", FakeTerminal(True))
+    monkeypatch.setattr("mastermind_cli.app.getpass", unavailable)
+    app = MastermindCLI(input_fn=visible, secret_input_fn=unavailable, output_fn=messages.append)
+    assert app._read_secret() == "RGB"

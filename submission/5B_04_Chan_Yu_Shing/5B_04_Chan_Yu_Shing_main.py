@@ -1,13 +1,21 @@
-# ruff: noqa: I001 -- line explanations intentionally separate imports.
-# Adds the `Submission entry point for CHAN YU SHING's Mastermind game.` string to the
-# surrounding call or ordered collection.
-"""Submission entry point for CHAN YU SHING's Mastermind game."""
+"""Launch the local game from either the extracted folder or the repository."""
 
-# Imports selected names from `mastermind_cli.__main__` for use in this module.
-from mastermind_cli.__main__ import main
+import sys
+from pathlib import Path
 
 
-# Runs the following entry-point block only when this file is executed directly.
+def run() -> int:
+    folder = Path(__file__).resolve().parent
+    root = folder if (folder / "apps/cli").is_dir() else folder.parents[1]
+    for relative in ("apps/cli", "packages/mastermind_core"):
+        path = str(root / relative)
+        if path not in sys.path:
+            sys.path.insert(0, path)
+
+    from mastermind_cli.__main__ import main
+
+    return main()
+
+
 if __name__ == "__main__":
-    # Raises the specified exception to report an invalid or failed operation.
-    raise SystemExit(main())
+    raise SystemExit(run())

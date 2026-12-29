@@ -207,6 +207,13 @@ class OnlineCLI:
         length = self.number("Code length (3-6): ", "密碼長度 (3-6)：", 3, 6)
         attempts = self.number("Attempts (1-20): ", "嘗試次數 (1-20)：", 1, 20)
         duplicates = self.yes("Allow duplicates?", "允許重複顏色？")
+        if not duplicates and length > colours:
+            length = self.number(
+                f"Without repeats, choose length (3-{colours}): ",
+                f"不可重複時，請選擇長度 (3-{colours})：",
+                3,
+                colours,
+            )
         return None, GameConfig(
             colours=COLOUR_IDS[:colours],
             code_length=length,

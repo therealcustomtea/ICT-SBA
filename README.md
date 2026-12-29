@@ -27,6 +27,14 @@ tests/                    API, core, load, and integration tests
 docs/                     Architecture, security, privacy, and operations
 ```
 
+## Running the SBA submission
+
+Download and extract the [source ZIP](submission/5B_04_Chan_Yu_Shing/5B_04_Chan_Yu_Shing_Source_Revised.zip). From the extracted folder, run `python 5B_04_Chan_Yu_Shing_main.py` with Python 3.12–3.14, or open that file in IDLE and press F5. Local play needs only the standard library. From a checkout, use the same launcher under `submission/5B_04_Chan_Yu_Shing/`.
+
+The [user manual](submission/5B_04_Chan_Yu_Shing/5B_04_Chan_Yu_Shing_User_Manual_Final.docx) covers all eight options. The [Task 1 design and implementation report](docs/sba/TASK_1_DESIGN.md) includes diagrams, trace tables and the CSV schema for the revised game. The illustrated Word and PDF reports below describe the earlier release.
+
+Run `python submission/build_source.py` after changing the CLI, core, included tests or Task 1 report. It builds both archive names from the same sources and refreshes the manifest.
+
 ## Command-line play
 
 Run `uv run python -m mastermind_cli` for local play, or select option 6 for the GUI's online workflows. Start the API stack and use `uv run python -m mastermind_cli --online` to open them directly. See the [CLI guide](docs/operations/CLI.md) for sign-in, daily and friend challenges, live duels, accounts, settings, and administration.
@@ -78,7 +86,7 @@ uv run python -m mastermind_cli
 
 The CLI stores UTF-8 scores in `data/high_scores.csv`. Interactive terminals display each peg identifier in its matching colour while preserving the letters for accessibility. Redirected output remains plain text; set `NO_COLOR=1` to disable ANSI styling or `FORCE_COLOR=1` to enable it explicitly. The CLI supports all presets, Custom, computer/human Code Maker, safe input normalization, complete history, score sorting, export, `quit`, EOF, and interrupt handling. See the [SBA implementation](docs/sba/SBA_IMPLEMENTATION.md).
 
-The complete illustrated SBA submission is available as a [PDF report](docs/sba/mastermind-game-system-report/Mastermind_Game_System_SBA_Report.pdf) and an [editable Word report](docs/sba/mastermind-game-system-report/Mastermind_Game_System_SBA_Report.docx). Its source, figures, and reproducible build tools are in the [report directory](docs/sba/mastermind-game-system-report/).
+The earlier illustrated SBA submission is available as a [PDF report](docs/sba/mastermind-game-system-report/Mastermind_Game_System_SBA_Report.pdf) and an [editable Word report](docs/sba/mastermind-game-system-report/Mastermind_Game_System_SBA_Report.docx). Its source, figures, and reproducible build tools are in the [report directory](docs/sba/mastermind-game-system-report/).
 
 ## Development checks
 

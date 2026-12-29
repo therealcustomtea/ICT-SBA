@@ -2,7 +2,7 @@
 
 This document explains the school-facing Python work and how it grows into the Cipherboard market product. It is written so a Form 5 student can adapt it into an SBA report while still pointing to the real source code.
 
-The complete illustrated submission is available as a [38-page PDF](mastermind-game-system-report/Mastermind_Game_System_SBA_Report.pdf) and an [editable Word document](mastermind-game-system-report/Mastermind_Game_System_SBA_Report.docx). Its reproducible source and figure generator are kept in the same directory.
+See the [revised Task 1 report](TASK_1_DESIGN.md) for the current class and state diagrams, flowcharts, dry runs and CSV field definitions. The earlier illustrated release is available as a [PDF](mastermind-game-system-report/Mastermind_Game_System_SBA_Report.pdf) and an [editable Word document](mastermind-game-system-report/Mastermind_Game_System_SBA_Report.docx). Its reproducible source and figure generator are kept in the same directory.
 
 ## 1. Problem definition
 
@@ -17,7 +17,7 @@ The difficult programming requirement is duplicate handling. One secret peg may 
 
 The SBA program must:
 
-1. preserve the five original local options and add option 6 for online workflows;
+1. preserve the five original local options and offer online play (6), match history (7) and local daily play (8);
 2. support Easy, Normal, Hard, Expert, and Custom settings;
 3. support computer and human Code Makers;
 4. accept several readable input separators and a `quit` command;
@@ -38,7 +38,7 @@ mastermind_core
 ├── feedback.py     duplicate-safe comparison
 ├── engine.py       secret generation, state and game operations
 ├── scoring.py      score_v1
-└── daily.py        production daily derivation
+└── daily.py        daily puzzles for separate local and server keys
 
 mastermind_cli
 ├── __main__.py     python -m entry point
@@ -121,7 +121,8 @@ FUNCTION normalize_code(input)
     IF input is empty THEN report EMPTY_GUESS
     IF lowercase input is "quit" THEN report QUIT_REQUESTED
     IF separators are malformed THEN report MALFORMED_GUESS
-    split using spaces, commas, or hyphens
+    IF compact letters THEN split into characters
+    ELSE split using spaces, commas, or hyphens
     convert every token to uppercase
     RETURN tuple of tokens
 END FUNCTION
@@ -209,7 +210,10 @@ WHILE choice is not Exit
         END WHILE
         display result and permitted secret
         calculate and append terminal result row
-    ELSE IF View scores THEN load and sort CSV
+    ELSE IF View scores THEN rank wins separately for regular and daily games
+    ELSE IF Recent matches THEN show latest results and overall win rate
+    ELSE IF Local daily THEN play today’s Normal puzzle with a capped bonus
+    ELSE IF Online THEN open server features when installed
     ELSE IF View rules THEN explain black/white feedback
     ELSE IF Export scores THEN write/copy the CSV export
     ELSE show invalid-menu error
@@ -220,7 +224,7 @@ END WHILE
 
 Production calls `secrets.SystemRandom`. With duplicates enabled it chooses one enabled colour for each position. Without duplicates it samples distinct colours. Tests can inject `random.Random(seed)` so expected sequences are repeatable. Seeded generation is not used for ordinary production games.
 
-Human Code Maker input follows the same validator. The CLI reads it through an obscured `getpass` prompt, then clears/separates the hand-off view before the Code Breaker begins. The production API encrypts it immediately and never returns it while active.
+Human Code Maker input follows the same validator. The CLI uses hidden input where available. In IDLE or a console without hidden input it warns the maker before using visible input. Blank lines separate the hand-off, but scrollback can retain the secret. The production API encrypts it immediately and never returns it while active.
 
 ## 10. Scoring
 
@@ -234,6 +238,8 @@ Human Code Maker input follows the same validator. The CLI reads it through an o
 ```
 
 The result is clamped to zero. Under the same settings, one fewer attempt always adds 100 points. Elapsed time never awards points; the server uses it only after score and attempts to break leaderboard ties. The score still stores attempt, difficulty, time, total, and version fields separately, with `time` fixed at zero for serialized-record compatibility.
+
+Option 8 applies a separate local daily bonus under `local_daily_v1`. See the [scoring example](TASK_1_DESIGN.md#scores-and-file-design).
 
 ## 11. CSV file handling
 
@@ -256,29 +262,31 @@ The file module:
 ## 12. Sample interaction
 
 ```text
-Mastermind
+Mastermind Logic Lab
+
 1. Start game
 2. View local high scores
 3. View rules
 4. Export scores
 5. Exit
-Choice: 1
+6. Online features (same account as the GUI)
+7. Recent matches
+8. Local daily challenge
+Choose an option: 1
+Player name: Ada
 
-Difficulty: Normal
-Available colours: R B G Y W K
-Enter 4 pegs, or type quit.
-Guess: R,R,R,R
-Attempt  Guess               Black  White
-      1  R R R R                 1      0
+1. Easy  2. Normal  3. Hard  4. Expert  5. Custom
+Choose difficulty: 2
+Available colours: R Red | B Blue | G Green | Y Yellow | W White | K Black | Code length: 4 | Attempts: 10
+Duplicates allowed.
+● Black = exact | ○ White = wrong position
+Guess (10 remaining): R B G Y
+Attempt  Guess               Black  White  Feedback
+      1  R B G Y                 2      1  ●● ○
 9 attempts remaining.
-Guess: R G B W
-Attempt  Guess               Black  White
-      1  R R R R                 1      0
-      2  R G B W                 1      2
-8 attempts remaining.
 ```
 
-Exact wording can be localized later; the data and state behavior remain the same.
+Use `--locale zh-Hant` for Traditional Chinese.
 
 ## 13. Testing
 
