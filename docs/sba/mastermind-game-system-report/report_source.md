@@ -798,7 +798,7 @@ References were selected for software-development fundamentals, Python standard-
 
 ## 9.1.3: AI Tools and Assistance
 
-OpenAI Codex assisted with implementation review, regression tests, documentation, and report preparation for the CLI update. Generated changes were checked against repository source, real API/WebSocket behavior, and measured test output. The candidate should review the final work and complete any assistance declaration required by the school. No runtime improvement percentage or unperformed user study is asserted.
+An AI assistant helped with implementation review, regression tests, documentation, and report preparation for the CLI update. Generated changes were checked against repository source, real API/WebSocket behavior, and measured test output. The candidate should review the final work and complete any assistance declaration required by the school. No runtime improvement percentage or unperformed user study is asserted.
 
 ## 9.2: Gantt Chart
 
