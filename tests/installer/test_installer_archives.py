@@ -22,11 +22,13 @@ def test_installer_archives_contain_launchers_and_sanitized_payload(tmp_path: Pa
         names = set(archive.namelist())
         assert "Install Cipherboard.command" in names
         assert "RELEASE.txt" in names
-        assert "payload/installer/docker-compose.yml" in names
+        compose = archive.read("payload/installer/docker-compose.yml").decode("utf-8")
+        assert "MASTERMIND_SCORE_PATH: /app/data/high_scores.csv" in compose
+        assert "../../data:/app/data" in compose
         assert "payload/apps/web/package.json" in names
         assert "payload/apps/api/mastermind_api/main.py" in names
         release_note = archive.read("RELEASE.txt").decode("utf-8")
-        assert "Cipherboard v1.1.0" in release_note
+        assert "Cipherboard v1.2.0" in release_note
         assert "Source commit:" in release_note
         duel_router = archive.read("payload/apps/api/mastermind_api/routers/rooms.py").decode(
             "utf-8"

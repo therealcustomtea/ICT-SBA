@@ -30,6 +30,8 @@ FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 def default_score_path() -> Path:
     """Keep source checkouts portable and installed packages writable."""
+    if configured := os.environ.get("MASTERMIND_SCORE_PATH"):
+        return Path(configured)
     folder = Path(__file__).resolve().parent
     if folder.parts[-3:] == ("apps", "cli", "mastermind_cli"):
         return folder.parents[2] / "data/high_scores.csv"

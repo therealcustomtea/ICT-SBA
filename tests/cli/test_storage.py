@@ -128,3 +128,13 @@ def test_equal_score_and_attempts_use_earliest_timestamp(tmp_path: Path) -> None
     store.append(record("Later", 900))
     store.append(replace(record("Earlier", 900), timestamp="2026-07-14T00:00:00+00:00"))
     assert [row.player_name for row in store.read()] == ["Earlier", "Later"]
+
+
+def test_desktop_scores_survive_separate_sessions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "data" / "high_scores.csv"
+    monkeypatch.setenv("MASTERMIND_SCORE_PATH", str(path))
+    CSVScoreStore().append(record("Ada", 900))
+    assert CSVScoreStore().read() == [record("Ada", 900)]
+    assert CSVScoreStore(tmp_path / "custom.csv").read() == []
