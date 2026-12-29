@@ -97,6 +97,7 @@ MESSAGES = {
 }
 
 PATTERNS = (
+    (r"Enter exactly (\d+) pegs from the colour list\.", "請從可用顏色中輸入剛好 {0} 個色釘。"),
     (r"Your guess must contain exactly (\d+) pegs\.", "請輸入剛好 {0} 個色釘。"),
     (r"Unknown or disabled colour: (.+)\.", "未知或未啟用的顏色：{0}。"),
     (r"Warning: scores could not be exported \((.+)\)\.", "警告：無法匯出分數（{0}）。"),

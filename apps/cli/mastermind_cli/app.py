@@ -157,7 +157,10 @@ class MastermindCLI:
         if state.status is GameStatus.WON:
             self.output(f"Code broken in {state.attempts_used} attempt(s)!")
         elif state.status is GameStatus.LOST:
-            self.output(f"No attempts remain. The code was {self._format_code(secret)}.")
+            # Only a finished loss can reveal the answer, using known palette labels.
+            labels = {peg: self._format_code((peg,)) for peg in config.colours}
+            answer = " ".join(labels[peg] for peg in secret)
+            self.output(f"No attempts remain. The code was {answer}.")
         else:
             self.output("Game abandoned. No score was awarded.")
         breakdown = calculate_local_daily_score(state) if daily else state.score
@@ -269,7 +272,11 @@ class MastermindCLI:
                 self.output("Pass the device to the Code Breaker.")
                 return secret
             except DomainError as exc:
-                self.output(exc.message)
+                # Guess errors can quote invalid tokens. Never echo the maker's input.
+                if exc.code == "DUPLICATES_NOT_ALLOWED":
+                    self.output("This game does not allow duplicate colours.")
+                else:
+                    self.output(f"Enter exactly {config.code_length} pegs from the colour list.")
 
     def _number(self, prompt: str, minimum: int, maximum: int) -> int:
         while True:

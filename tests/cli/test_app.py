@@ -231,3 +231,24 @@ def test_hidden_input_failure_warns_before_reading_visible_secret(
     monkeypatch.setattr("mastermind_cli.app.getpass", unavailable)
     app = MastermindCLI(input_fn=visible, secret_input_fn=unavailable, output_fn=messages.append)
     assert app._read_secret() == "RGB"
+
+
+@pytest.mark.parametrize("guess", ["quit", "WWW"])
+def test_invalid_secret_stays_private_and_only_loss_reveals_answer(
+    guess: str, tmp_path: Path
+) -> None:
+    io = ScriptedIO(["Ada", "5", "5", "3", "1", "y", "y", guess])
+    entries = iter(["R private G", "RBG"])
+    store = CSVScoreStore(tmp_path / "scores.csv")
+    MastermindCLI(
+        input_fn=io.input,
+        secret_input_fn=lambda _: next(entries),
+        output_fn=io.print,
+        store=store,
+    ).play_game()
+    assert "Enter exactly 3 pegs from the colour list." in io.output
+    assert "private" not in " ".join(io.output).lower()
+    reveals = [line for line in io.output if "R B G" in line]
+    assert reveals == ([] if guess == "quit" else ["No attempts remain. The code was R B G."])
+    saved = store.path.read_text(encoding="utf-8")
+    assert "private" not in saved.lower() and "RBG" not in saved
