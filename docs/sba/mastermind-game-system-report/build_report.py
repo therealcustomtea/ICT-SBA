@@ -23,18 +23,17 @@ SOURCE = ROOT / "report_source.md"
 ASSETS = ROOT / "assets"
 ICON = ROOT.parents[2] / "apps" / "web" / "public" / "icon-512.png"
 
-NAVY = "17324D"
-TEAL = "2B6F77"
-CORAL = "D46B52"
-PALE_BLUE = "EAF2F4"
-INK = "1F2933"
-MUTED = "647383"
+BLACK = "000000"
+CHARCOAL = "292929"
+DARK_GRAY = "383838"
+LIGHT_GRAY = "F0F0F0"
+INK = "181818"
+MUTED = "505050"
 WHITE = "FFFFFF"
 
 CANDIDATE_NAME = "CHAN, YU SHING"
 CANDIDATE_NUMBER = "Student ID s202101127"
 SCHOOL_NAME = "CCC Ming Kei College"
-GRID = "C9D6DB"
 
 FIGURE_RE = re.compile(r"^\[\[FIGURE:([^|]+)\|(.+)\]\]$")
 HEADING_RE = re.compile(r"^(#{1,3})\s+(.+)$")
@@ -164,19 +163,6 @@ def apply_numbering(paragraph, num_id: int) -> None:
     num_pr.extend((level, number))
 
 
-def add_field(run, instruction: str) -> None:
-    begin = OxmlElement("w:fldChar")
-    begin.set(qn("w:fldCharType"), "begin")
-    text = OxmlElement("w:instrText")
-    text.set(qn("xml:space"), "preserve")
-    text.text = instruction
-    separate = OxmlElement("w:fldChar")
-    separate.set(qn("w:fldCharType"), "separate")
-    end = OxmlElement("w:fldChar")
-    end.set(qn("w:fldCharType"), "end")
-    run._r.extend((begin, text, separate, end))
-
-
 def add_bookmark(paragraph, name: str, bookmark_id: int) -> None:
     start = OxmlElement("w:bookmarkStart")
     start.set(qn("w:id"), str(bookmark_id))
@@ -215,7 +201,7 @@ def add_external_link(paragraph, text: str, url: str) -> None:
     run = OxmlElement("w:r")
     props = OxmlElement("w:rPr")
     colour = OxmlElement("w:color")
-    colour.set(qn("w:val"), TEAL)
+    colour.set(qn("w:val"), CHARCOAL)
     underline = OxmlElement("w:u")
     underline.set(qn("w:val"), "single")
     props.extend((colour, underline))
@@ -237,7 +223,7 @@ def add_inline(paragraph, text: str) -> None:
             run = paragraph.add_run(token[1:-1])
             run.font.name = "Menlo"
             run.font.size = Pt(8.7)
-            run.font.color.rgb = RGBColor.from_string(NAVY)
+            run.font.color.rgb = RGBColor.from_string(BLACK)
             run._r.get_or_add_rPr().append(OxmlElement("w:noProof"))
         elif token.startswith("**"):
             run = paragraph.add_run(token[2:-2])
@@ -271,11 +257,11 @@ def configure_styles(document: Document) -> None:
     normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 
     for style_name, size, colour, before, after in (
-        ("Title", 29, NAVY, 0, 12),
+        ("Title", 29, BLACK, 0, 12),
         ("Subtitle", 12, MUTED, 4, 10),
-        ("Heading 1", 18, NAVY, 0, 9),
-        ("Heading 2", 13.5, TEAL, 10, 5),
-        ("Heading 3", 11.5, CORAL, 8, 4),
+        ("Heading 1", 18, BLACK, 0, 9),
+        ("Heading 2", 13.5, CHARCOAL, 10, 5),
+        ("Heading 3", 11.5, DARK_GRAY, 8, 4),
     ):
         style = styles[style_name]
         style.font.name = "Arial"
@@ -287,8 +273,10 @@ def configure_styles(document: Document) -> None:
         style.paragraph_format.space_after = Pt(after)
         style.paragraph_format.keep_with_next = True
 
+    title_properties = styles["Title"].element.get_or_add_pPr()
+    for border in title_properties.findall(qn("w:pBdr")):
+        title_properties.remove(border)
     styles["Heading 1"].paragraph_format.page_break_before = True
-    styles["Heading 1"].paragraph_format.border_bottom = True
 
     for name, left, hanging in (("List Bullet", 0.28, 0.18), ("List Number", 0.28, 0.18)):
         style = styles[name]
@@ -308,7 +296,7 @@ def configure_styles(document: Document) -> None:
     styles["Caption"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     styles["Caption"].paragraph_format.keep_with_next = True
     styles["Quote"].font.size = Pt(9.5)
-    styles["Quote"].font.color.rgb = RGBColor.from_string(NAVY)
+    styles["Quote"].font.color.rgb = RGBColor.from_string(BLACK)
     styles["Quote"].paragraph_format.left_indent = Inches(0.25)
     styles["Quote"].paragraph_format.right_indent = Inches(0.25)
     styles["Quote"].paragraph_format.space_before = Pt(5)
@@ -320,7 +308,7 @@ def configure_styles(document: Document) -> None:
         code = styles["Code Block"]
     code.font.name = "Menlo"
     code.font.size = Pt(8.1)
-    code.font.color.rgb = RGBColor.from_string(NAVY)
+    code.font.color.rgb = RGBColor.from_string(BLACK)
     code._element.rPr.rFonts.set(qn("w:eastAsia"), "Menlo")
     code.paragraph_format.left_indent = Inches(0.18)
     code.paragraph_format.right_indent = Inches(0.18)
@@ -328,7 +316,7 @@ def configure_styles(document: Document) -> None:
     code.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
 
 
-def configure_section(section, *, first: bool = False) -> None:
+def configure_section(section) -> None:
     section.page_width = Cm(21)
     section.page_height = Cm(29.7)
     section.orientation = WD_ORIENT.PORTRAIT
@@ -336,77 +324,11 @@ def configure_section(section, *, first: bool = False) -> None:
     section.bottom_margin = Cm(1.6)
     section.left_margin = Cm(1.9)
     section.right_margin = Cm(1.9)
-    section.header_distance = Cm(0.65)
-    section.footer_distance = Cm(0.65)
-    section.different_first_page_header_footer = first
-
-
-def add_page_number(paragraph) -> None:
-    paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    run = paragraph.add_run("Page ")
-    set_run_fonts(run)
-    run.font.size = Pt(8)
-    run.font.color.rgb = RGBColor.from_string(MUTED)
-    page = paragraph.add_run()
-    add_field(page, "PAGE")
-    set_run_fonts(page)
-    page.font.size = Pt(8)
-    page.font.color.rgb = RGBColor.from_string(MUTED)
-
-
-def configure_headers(document: Document) -> None:
-    section = document.sections[0]
-    header = section.header
-    table = header.add_table(rows=1, cols=2, width=Inches(6.7))
-    table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    set_table_fixed(table, [4.55, 2.15])
-    set_repeat_table_header(table.rows[0])
-    left, right = table.rows[0].cells
-    left.text = "HKDSE ICT SCHOOL-BASED ASSESSMENT"
-    right.text = "MASTERMIND GAME SYSTEM"
-    for cell, alignment in ((left, WD_ALIGN_PARAGRAPH.LEFT), (right, WD_ALIGN_PARAGRAPH.RIGHT)):
-        cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-        paragraph = cell.paragraphs[0]
-        paragraph.alignment = alignment
-        paragraph.paragraph_format.space_after = Pt(0)
-        for run in paragraph.runs:
-            set_run_fonts(run)
-            run.font.size = Pt(7.3)
-            run.font.bold = True
-            run.font.color.rgb = RGBColor.from_string(TEAL)
-    footer = section.footer
-    paragraph = footer.paragraphs[0]
-    paragraph.text = "CLI-centred technical report  •  Release 1.1.0"
-    paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    for run in paragraph.runs:
-        set_run_fonts(run)
-        run.font.size = Pt(8)
-        run.font.color.rgb = RGBColor.from_string(MUTED)
-    tab_stops = paragraph.paragraph_format.tab_stops
-    tab_stops.add_tab_stop(Inches(7.0))
-    paragraph.add_run("\t")
-    add_page_number(paragraph)
 
 
 def add_cover(document: Document) -> None:
-    section = document.sections[0]
-    configure_section(section, first=True)
-    banner = document.add_table(rows=1, cols=1)
-    banner.alignment = WD_TABLE_ALIGNMENT.CENTER
-    set_table_fixed(banner, [6.7])
-    set_repeat_table_header(banner.rows[0])
-    cell = banner.cell(0, 0)
-    set_cell_shading(cell, NAVY)
-    set_cell_margins(cell, top=170, bottom=170, start=100, end=100)
-    p = cell.paragraphs[0]
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run("HKDSE ICT  •  SCHOOL-BASED ASSESSMENT")
-    set_run_fonts(run)
-    run.font.size = Pt(10)
-    run.font.bold = True
-    run.font.color.rgb = RGBColor.from_string(WHITE)
-
-    document.add_paragraph().paragraph_format.space_after = Pt(26)
+    configure_section(document.sections[0])
+    document.add_paragraph().paragraph_format.space_after = Pt(61)
     if ICON.exists():
         p = document.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -428,27 +350,19 @@ def add_cover(document: Document) -> None:
         run = p.add_run(line)
         set_run_fonts(run)
         run.font.size = Pt(17 if index < 2 else 19)
-        run.font.color.rgb = RGBColor.from_string(NAVY if index < 2 else TEAL)
+        run.font.color.rgb = RGBColor.from_string(BLACK if index < 2 else CHARCOAL)
         run.font.bold = True
         run.add_break()
 
-    title = document.add_paragraph()
+    title = document.add_paragraph(style="Title")
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
     title.paragraph_format.space_before = Pt(16)
-    title.paragraph_format.space_after = Pt(22)
+    title.paragraph_format.space_after = Pt(48)
     run = title.add_run("Mastermind\nGame System")
     set_run_fonts(run)
     run.font.size = Pt(34)
     run.font.bold = True
-    run.font.color.rgb = RGBColor.from_string(CORAL)
-
-    rule = document.add_table(rows=1, cols=1)
-    rule.alignment = WD_TABLE_ALIGNMENT.CENTER
-    set_table_fixed(rule, [2.0])
-    set_repeat_table_header(rule.rows[0])
-    set_cell_shading(rule.cell(0, 0), TEAL)
-    set_cell_margins(rule.cell(0, 0), top=80, bottom=80, start=100, end=100)
-    rule.cell(0, 0).height = Pt(4)
+    run.font.color.rgb = RGBColor.from_string(BLACK)
 
     details = document.add_table(rows=4, cols=2)
     details.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -467,21 +381,12 @@ def add_cover(document: Document) -> None:
             row.cells[index].vertical_alignment = WD_ALIGN_VERTICAL.CENTER
             set_cell_margins(row.cells[index], top=115, bottom=115)
             if index == 0:
-                set_cell_shading(row.cells[index], PALE_BLUE)
+                set_cell_shading(row.cells[index], LIGHT_GRAY)
             for run in row.cells[index].paragraphs[0].runs:
                 set_run_fonts(run)
                 run.font.size = Pt(9)
                 run.font.bold = index == 0
-                run.font.color.rgb = RGBColor.from_string(NAVY if index == 0 else INK)
-
-    p = document.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(18)
-    run = p.add_run("DESIGN  •  IMPLEMENTATION  •  TESTING  •  EVALUATION")
-    set_run_fonts(run)
-    run.font.size = Pt(8.5)
-    run.font.bold = True
-    run.font.color.rgb = RGBColor.from_string(MUTED)
+                run.font.color.rgb = RGBColor.from_string(BLACK if index == 0 else INK)
 
 
 def add_executive_summary(document: Document) -> None:
@@ -528,7 +433,7 @@ def add_toc(
         p.paragraph_format.space_after = Pt(1.1)
         p.paragraph_format.keep_together = True
         p.paragraph_format.tab_stops.add_tab_stop(Inches(6.85), 2, 1)
-        add_internal_link(p, text, anchor, NAVY if level == 1 else INK)
+        add_internal_link(p, text, anchor, BLACK if level == 1 else INK)
         if p.runs:
             for run in p.runs:
                 run.font.size = Pt(9 if level == 1 else 8.3)
@@ -538,7 +443,7 @@ def add_toc(
         set_run_fonts(page_run)
         page_run.font.size = Pt(8.3)
         page_run.font.bold = level == 1
-        page_run.font.color.rgb = RGBColor.from_string(NAVY)
+        page_run.font.color.rgb = RGBColor.from_string(BLACK)
     document.add_page_break()
 
 
@@ -606,9 +511,9 @@ def add_table(document: Document, rows: list[list[str]]) -> None:
             cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
             set_cell_margins(cell)
             if row_index == 0:
-                set_cell_shading(cell, NAVY)
+                set_cell_shading(cell, CHARCOAL)
             elif row_index % 2 == 0:
-                set_cell_shading(cell, PALE_BLUE)
+                set_cell_shading(cell, LIGHT_GRAY)
             p = cell.paragraphs[0]
             p.paragraph_format.space_after = Pt(0)
             if row_index == 0:
@@ -665,7 +570,7 @@ def add_body(document: Document, lines: list[str]) -> None:
             ordered_num_id = None
             p = document.add_paragraph(style="Code Block")
             p.paragraph_format.keep_together = True
-            set_paragraph_shading(p, "F1F5F7")
+            set_paragraph_shading(p, "F4F4F4")
             p.add_run(line or " ")
             index += 1
             continue
@@ -736,7 +641,6 @@ def build(output: Path, page_map_path: Path | None = None) -> None:
     document = Document()
     configure_styles(document)
     add_cover(document)
-    configure_headers(document)
     add_executive_summary(document)
     add_toc(document, headings, page_map)
     add_lists_page(document, figures)
