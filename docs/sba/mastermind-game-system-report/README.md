@@ -7,7 +7,7 @@ This directory contains the submission-ready, CLI-centred HKDSE ICT School-based
 - [Report source](report_source.md) — inspectable 11,600-word manuscript.
 - [Generated figures](assets) — 22 architecture, flow, code, test, and evaluation visuals.
 
-The report identifies the candidate as **CHAN, YU SHING**, candidate number **Student ID s202101127**, of **CCC Ming Kei College**. The executive summary follows the cover.
+The report identifies the candidate as **CHAN, YU SHING**, **Class 6B, No. 4**, candidate number **Student ID s202101127**, of **CCC Ming Kei College**. The executive summary follows the cover.
 
 ## Reproducing the report
 

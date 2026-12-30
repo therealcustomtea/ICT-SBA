@@ -1,6 +1,6 @@
 # Task 1 design and implementation report
 
-**Mastermind Logic Lab · CHAN YU SHING · 5B / 04**
+**Mastermind Logic Lab · CHAN YU SHING · 6B / 4**
 
 A player must discover a fixed sequence of colours in a limited number of guesses. The main design problem is to give useful feedback without revealing positions or counting any secret peg twice. A second player can choose the secret in Custom mode. An assessor can run the extracted program with Python alone.
 

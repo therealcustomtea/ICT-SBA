@@ -29,9 +29,9 @@ docs/                     Architecture, security, privacy, and operations
 
 ## Running the SBA submission
 
-Download and extract the [source ZIP](submission/5B_04_Chan_Yu_Shing/5B_04_Chan_Yu_Shing_Source_Revised.zip). From the extracted folder, run `python 5B_04_Chan_Yu_Shing_main.py` with Python 3.12–3.14, or open that file in IDLE and press F5. Local play needs only the standard library. From a checkout, use the same launcher under `submission/5B_04_Chan_Yu_Shing/`.
+Download and extract the [source ZIP](submission/6B_04_Chan_Yu_Shing/6B_04_Chan_Yu_Shing_Source_Revised.zip). From the extracted folder, run `python 6B_04_Chan_Yu_Shing_main.py` with Python 3.12–3.14, or open that file in IDLE and press F5. Local play needs only the standard library. From a checkout, use the same launcher under `submission/6B_04_Chan_Yu_Shing/`.
 
-The [user manual](submission/5B_04_Chan_Yu_Shing/5B_04_Chan_Yu_Shing_User_Manual_Final.docx) covers all eight options. The [Task 1 design and implementation report](docs/sba/TASK_1_DESIGN.md) includes diagrams, trace tables and the CSV schema for the revised game. The illustrated Word and PDF reports below describe the earlier release.
+The [user manual](submission/6B_04_Chan_Yu_Shing/6B_04_Chan_Yu_Shing_User_Manual_Final.docx) covers all eight options. The [Task 1 design and implementation report](docs/sba/TASK_1_DESIGN.md) includes diagrams, trace tables and the CSV schema for the revised game. The illustrated Word and PDF reports below describe the earlier release.
 
 Run `python submission/build_source.py` after changing the CLI, core, included tests or Task 1 report. It builds both archive names from the same sources and refreshes the manifest.
 

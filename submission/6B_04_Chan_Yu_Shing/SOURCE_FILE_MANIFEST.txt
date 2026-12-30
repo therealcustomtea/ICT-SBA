@@ -1,16 +1,16 @@
-Mastermind Logic Lab  |  5B_04_Chan_Yu_Shing
+Mastermind Logic Lab  |  6B_04_Chan_Yu_Shing
 
 Extract the whole folder. Use Python 3.12 to 3.14 for offline play.
-Windows: py 5B_04_Chan_Yu_Shing_main.py
-macOS or Linux: python3 5B_04_Chan_Yu_Shing_main.py
-IDLE: open 5B_04_Chan_Yu_Shing_main.py and press F5.
+Windows: py 6B_04_Chan_Yu_Shing_main.py
+macOS or Linux: python3 6B_04_Chan_Yu_Shing_main.py
+IDLE: open 6B_04_Chan_Yu_Shing_main.py and press F5.
 
 The launcher locates both packages automatically. Results go to data/high_scores.csv.
 Option 6 alone needs the full repository, online dependencies and a running API.
 Optional tests with pytest installed: python -m pytest
 
 Files
-5B_04_Chan_Yu_Shing_main.py
+6B_04_Chan_Yu_Shing_main.py
 apps/cli/mastermind_cli/__init__.py
 apps/cli/mastermind_cli/__main__.py
 apps/cli/mastermind_cli/app.py

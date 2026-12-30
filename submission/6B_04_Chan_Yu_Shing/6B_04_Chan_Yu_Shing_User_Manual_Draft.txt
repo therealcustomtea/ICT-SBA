@@ -4,7 +4,7 @@
 
 1. GENERAL INFORMATION
    - Project Title: Mastermind Logic Lab
-   - Author / Code Owner: CHAN YU SHING, Class 5B, Class No. 4
+   - Author / Code Owner: CHAN YU SHING, Class 6B, Class No. 4
    - Programming Language: Python 3.12 or newer
    - Date of Draft: 2026-08-24
 
@@ -16,7 +16,7 @@
    local CSV leaderboard, and score export.
 
 3. CONTENTS OF THE SUBMISSION
-   - 5B_04_Chan_Yu_Shing_main.py
+   - 6B_04_Chan_Yu_Shing_main.py
        Student-named entry point used to launch the existing program.
    - apps/cli/mastermind_cli/
        Terminal menus, game loop, display, and CSV score storage.
@@ -33,21 +33,21 @@
      source archive.
 
 5. INSTALLATION & RUN INSTRUCTIONS
-   Step 1: Extract 5B_04_Chan_Yu_Shing_Source.zip.
+   Step 1: Extract 6B_04_Chan_Yu_Shing_Source.zip.
    Step 2: Open Terminal, Command Prompt, or PowerShell in the extracted folder.
    Step 3: Run the command for your operating system.
 
      Windows Command Prompt:
        set PYTHONPATH=apps/cli;packages/mastermind_core
-       py 5B_04_Chan_Yu_Shing_main.py
+       py 6B_04_Chan_Yu_Shing_main.py
 
      Windows PowerShell:
        $env:PYTHONPATH='apps/cli;packages/mastermind_core'
-       py 5B_04_Chan_Yu_Shing_main.py
+       py 6B_04_Chan_Yu_Shing_main.py
 
      macOS / Linux:
        PYTHONPATH=apps/cli:packages/mastermind_core \
-         python3 5B_04_Chan_Yu_Shing_main.py
+         python3 6B_04_Chan_Yu_Shing_main.py
 
    Repository alternative (when uv and the complete repository are available):
        uv run python -m mastermind_cli

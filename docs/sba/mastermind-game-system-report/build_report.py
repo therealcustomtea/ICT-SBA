@@ -456,7 +456,7 @@ def add_cover(document: Document) -> None:
     set_table_fixed(details, [2.15, 4.4])
     set_repeat_table_header(details.rows[0])
     values = (
-        ("Candidate name", CANDIDATE_NAME),
+        ("Candidate name", f"{CANDIDATE_NAME}  •  Class 6B, No. 4"),
         ("Candidate number", CANDIDATE_NUMBER),
         ("School", SCHOOL_NAME),
         ("Submission", "25 November 2026  •  CLI release 1.1.0"),

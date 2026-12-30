@@ -1,6 +1,6 @@
 # Code-owner issue resolution status
 
-Student: **CHAN YU SHING, Class 5B, Class No. 4**  
+Student: **CHAN YU SHING, Class 6B, Class No. 4**\
 Project: **Mastermind Logic Lab**  
 Completed: **2026-08-24**
 
