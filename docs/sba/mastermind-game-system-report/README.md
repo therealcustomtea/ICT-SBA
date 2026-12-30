@@ -1,29 +1,24 @@
-# Mastermind Game System SBA report
+# Mastermind Game System SBA report v1.2.0
 
-This directory contains the submission-ready, CLI-centred HKDSE ICT School-based Assessment report:
+The [75-page PDF](Mastermind_Game_System_SBA_Report.pdf) is the fixed-layout submission copy. The [editable Word report](Mastermind_Game_System_SBA_Report.docx) uses the same 70 sections, executive summary and 34 figures. Page counts include the cover, contents and figure index. Text and tables are monochrome, and pages have no running header or footer.
 
-- [PDF report](Mastermind_Game_System_SBA_Report.pdf) — fixed-layout 41-page A4 submission copy.
-- [Word report](Mastermind_Game_System_SBA_Report.docx) — editable copy with linked contents entries.
-- [Report source](report_source.md) — inspectable 11,600-word manuscript.
-- [Generated figures](assets) — 22 architecture, flow, code, test, and evaluation visuals.
+The release identifies CHAN, YU SHING, Class 6B, No. 4. The local game, daily practice and networked service have separate evidence in the [manuscript](report_source.md). The cover and summary are defined in [the builder](build_report.py).
 
-The report identifies the candidate as **CHAN, YU SHING**, **Class 6B, No. 4**, candidate number **Student ID s202101127**, of **CCC Ming Kei College**. The executive summary follows the cover.
+## Rebuild and verify
 
-## Reproducing the report
-
-The build requires Python with `python-docx`, Pillow, and pdfplumber, plus LibreOffice for final rendering. `verification.json` records the measured 25 November 2026 test counts and branch-aware coverage consumed by the figure generator.
+From this directory, use Python 3.13 with python-docx, Pillow, ReportLab and pypdf. For the reference typography use Arial and Consolas on Windows. The PDF generator also recognises the macOS system fonts and Linux Liberation or DejaVu fonts. Pagination in an editor can vary with font availability.
 
 ```console
 python generate_report_assets.py
-python build_report.py --output report-pass-1.docx
-# Render pass 1 to PDF, then extract physical heading pages.
-python extract_page_map.py \
-  --source report_source.md \
-  --pdf report-pass-1.pdf \
-  --output page-map.json
-python build_report.py \
-  --output Mastermind_Game_System_SBA_Report.docx \
-  --page-map page-map.json
+python build_report.py
+python extract_page_map.py --output page-map.json
 ```
 
-The PDF and Word reports share a 96-entry contents map. The manuscript includes offline and online CLI design, a GUI workflow mapping, real API/WebSocket evidence, a user manual, evaluation, and future improvements.
+The optional page map records the physical location of each heading. The checker verifies all 105 internal destinations. The builder also accepts `--out DIRECTORY` for a separate preview. The fixed PDF is the reference for printing.
+
+## Verification evidence
+
+- [Measurement summary](verification.json) records the application baseline, the [Linux run](https://github.com/therealcustomtea/ICT-SBA/actions/runs/52771680443) and the separate Windows selection. The Windows percentages include the CLI. The Linux coverage measurement targets the core alone.
+- [Terminal extracts](capture_extracts.json) contain scripted inputs and captured responses from the extracted game, with repeated menus and empty hand-off lines condensed. Ada, Bea, Cal and Test are fixture names.
+- From the repository root, run `uv run python docs/sba/mastermind-game-system-report/check_feedback.py` for the independent 390,625-pair check. This covers four positions and five colours with repeats.
+- The peer decisions come from [the issue-resolution record](../../../submission/6B_04_Chan_Yu_Shing/Issue_Resolution_Status.md). Section 6.11 is a proposed usability protocol. No participant ratings or completion times were collected.

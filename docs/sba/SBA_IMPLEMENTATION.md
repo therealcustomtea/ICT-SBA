@@ -2,7 +2,7 @@
 
 This document explains the school-facing Python work and how it grows into the Cipherboard market product. It is written so a Form 6 student can adapt it into an SBA report while still pointing to the real source code.
 
-See the [revised Task 1 report](TASK_1_DESIGN.md) for the current class and state diagrams, flowcharts, dry runs and CSV field definitions. The earlier illustrated release is available as a [PDF](mastermind-game-system-report/Mastermind_Game_System_SBA_Report.pdf) and an [editable Word document](mastermind-game-system-report/Mastermind_Game_System_SBA_Report.docx). Its reproducible source and figure generator are kept in the same directory.
+See the [revised Task 1 report](TASK_1_DESIGN.md) for the current class and state diagrams, flowcharts, dry runs and CSV field definitions. The 75-page illustrated v1.2.0 report is available as a [PDF](mastermind-game-system-report/Mastermind_Game_System_SBA_Report.pdf) and an [editable Word document](mastermind-game-system-report/Mastermind_Game_System_SBA_Report.docx). Its reproducible source and figure generator are kept in the same directory.
 
 ## 1. Problem definition
 

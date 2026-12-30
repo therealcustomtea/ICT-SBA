@@ -5,9 +5,7 @@
 from __future__ import annotations
 
 import json
-import keyword
 import math
-import re
 import textwrap
 from itertools import pairwise
 from pathlib import Path
@@ -38,6 +36,16 @@ PALE_GREEN = "#EAF3EE"
 FONT_REGULAR = "/System/Library/Fonts/Supplemental/Arial.ttf"
 FONT_BOLD = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
 FONT_MONO = "/System/Library/Fonts/Menlo.ttc"
+
+
+if Path("C:/Windows/Fonts/arial.ttf").exists():
+    FONT_REGULAR = "C:/Windows/Fonts/arial.ttf"
+    FONT_BOLD = "C:/Windows/Fonts/arialbd.ttf"
+    FONT_MONO = "C:/Windows/Fonts/consola.ttf"
+elif Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf").exists():
+    FONT_REGULAR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    FONT_MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 
 
 def font(size: int, *, bold: bool = False, mono: bool = False) -> ImageFont.FreeTypeFont:
@@ -177,9 +185,9 @@ def cli_flow() -> None:
     nodes = [
         ((680, 215, 1120, 315), "Start / parse arguments", BLUE),
         ((580, 370, 1220, 490), "Local menu or --online", BROWN),
-        ((90, 620, 500, 810), "1 Play / 2 Scores", CORAL),
-        ((580, 620, 990, 810), "3 Rules / 4 Export", GREEN),
-        ((1070, 620, 1690, 810), "6 Online workflows / 0 Back", BLUE),
+        ((90, 620, 500, 810), "1 Play / 8 Daily", CORAL),
+        ((580, 620, 990, 810), "2 Scores / 7 History", GREEN),
+        ((1070, 620, 1690, 810), "3 Rules / 4 Export / 6 Online", BLUE),
     ]
     for box, text, colour in nodes:
         draw.rounded_rectangle(box, radius=24, fill=PAPER, outline=colour, width=5)
@@ -428,7 +436,7 @@ def charts() -> None:
     horizontal_bars(
         "coverage_chart.png",
         "Measured branch-aware coverage",
-        f"{evidence['tests']} tests; selected core/CLI coverage {evidence['combined_coverage_percent']}% including branches",
+        "Windows subset of 103 tests, including branches. Live service tests excluded.",
         [
             ("Core engine", evidence["core_coverage_percent"], GREEN),
             (
@@ -452,14 +460,14 @@ def charts() -> None:
     )
     image, draw = canvas(
         "Verification evidence",
-        f"Measured on {evidence['date']}; isolated MongoDB replica set and Redis",
+        f"{evidence['date']}   /   Linux CI with MongoDB and Redis, plus a separate Windows run",
     )
     metrics = [
         ("Python suite", f"{evidence['tests']} passed", GREEN),
         ("CLI cases", f"{evidence['tests_by_area']['cli']} passed", BLUE),
         ("API cases", f"{evidence['tests_by_area']['api']} passed", YELLOW),
         ("Core coverage", f"{evidence['core_coverage_percent']}%", BLUE),
-        ("Core + CLI coverage", f"{evidence['combined_coverage_percent']}%", CORAL),
+        ("Windows core + CLI", f"{evidence['combined_coverage_percent']}%", CORAL),
         ("Ruff + mypy", "passed", GREEN),
     ]
     for index, (label, value, colour) in enumerate(metrics):
@@ -497,7 +505,7 @@ def charts() -> None:
 
 def gantt() -> None:
     image, draw = canvas(
-        "Project Gantt chart", "Twelve-week iterative development and evidence cycle"
+        "Project Gantt chart", "Indicative plan over twelve weeks, with overlapping phases"
     )
     tasks = [
         ("Problem definition", 1, 2, CORAL),
@@ -578,164 +586,207 @@ def module_graph() -> None:
     save(image, "module_graph.png")
 
 
-def code_image(source: Path, start: int, end: int, name: str, title: str) -> None:
-    lines = source.read_text(encoding="utf-8").splitlines()[start - 1 : end]
-    image = Image.new("RGB", (1900, 1150), "#17212B")
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle(
-        (24, 24, 1876, 1126), radius=26, fill="#1F2B37", outline="#3A4B5A", width=3
-    )
-    draw.ellipse((58, 52, 78, 72), fill=CORAL)
-    draw.ellipse((90, 52, 110, 72), fill=YELLOW)
-    draw.ellipse((122, 52, 142, 72), fill=GREEN)
-    draw.text((175, 44), title, font=font(28, bold=True), fill="#E8EEF2")
-    label = f"{source.name}:{start}-{end}"
-    label_font = font(20, mono=True)
-    draw.text(
-        (1840 - draw.textlength(label, font=label_font), 48), label, font=label_font, fill="#90A4AE"
-    )
-    mono = font(22, mono=True)
-    y = 105
-    keywords = set(keyword.kwlist) | {"True", "False", "None"}
-    token_re = re.compile(r"(#[^\n]*|'[^']*'|\"[^\"]*\"|\b\d+\b|\b[A-Za-z_][A-Za-z0-9_]*\b)")
-    for number, line in enumerate(lines, start=start):
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        draw.text((58, y), f"{number:>4}", font=mono, fill="#607D8B")
-        x = 135
-        cursor = 0
-        for match in token_re.finditer(line):
-            plain = line[cursor : match.start()]
-            draw.text((x, y), plain, font=mono, fill="#D8DEE9")
-            x += draw.textlength(plain, font=mono)
-            token = match.group(0)
-            colour = "#81A1C1"
-            if token.startswith("#"):
-                colour = "#7F8C8D"
-            elif token.startswith(("'", '"')):
-                colour = "#A3BE8C"
-            elif token in keywords:
-                colour = "#B48EAD"
-            elif token.isdigit():
-                colour = "#D08770"
-            draw.text((x, y), token, font=mono, fill=colour)
-            x += draw.textlength(token, font=mono)
-            cursor = match.end()
-        draw.text((x, y), line[cursor:], font=mono, fill="#D8DEE9")
-        y += 34
-        if y > 1090:
-            break
-    save(image, name)
-
-
-def terminal_image(
-    name: str, title: str, transcript: str, *, colour_identifiers: bool = False
-) -> None:
-    lines = transcript.strip("\n").splitlines()
-    height = max(720, 150 + len(lines) * 36)
-    image = Image.new("RGB", (1900, height), "#11181F")
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle(
-        (24, 24, 1876, height - 24), radius=26, fill="#18232D", outline="#364955", width=3
-    )
-    draw.ellipse((58, 52, 78, 72), fill=CORAL)
-    draw.ellipse((90, 52, 110, 72), fill=YELLOW)
-    draw.ellipse((122, 52, 142, 72), fill=GREEN)
-    draw.text((175, 43), title, font=font(28, bold=True), fill="#E8EEF2")
-    mono = font(24, mono=True)
-    y = 110
-    for line in lines:
-        colour = "#D7E0E6"
-        if line.startswith("$"):
-            colour = "#8FD5B0"
-        elif "Warning" in line or "Enter a number" in line:
-            colour = "#F2C56B"
-        elif "Code broken" in line or "passed" in line or "exported" in line:
-            colour = "#8FD5B0"
-        if not colour_identifiers:
-            draw.text((60, y), line, font=mono, fill=colour)
-        else:
-            x = 60
-            peg_colours = {
-                "R": "#FF6B6B",
-                "B": "#64A8FF",
-                "G": "#6ADB91",
-                "Y": "#F4D35E",
-                "W": "#111111",
-                "K": "#FFFFFF",
-                "O": "#F59E0B",
-                "P": "#C084FC",
-                "C": "#4ADEDE",
-                "M": "#F472B6",
-            }
-            for part in re.split(r"(\b[RBGYWKOPCM]\b)", line):
-                width = draw.textlength(part, font=mono)
-                if part in peg_colours:
-                    background = "#FFFFFF" if part == "W" else "#05090C" if part == "K" else None
-                    if background:
-                        draw.rounded_rectangle(
-                            (x - 2, y - 1, x + width + 2, y + 29), radius=4, fill=background
-                        )
-                    draw.text((x, y), part, font=mono, fill=peg_colours[part])
-                else:
-                    draw.text((x, y), part, font=mono, fill=colour)
-                x += width
-        y += 36
-    image.save(ASSETS / name, dpi=(220, 220), optimize=True)
+def panel(name: str, title: str, lines: list[str]) -> None:
+    image = Image.new("RGB", (1800, 168 + len(lines) * 47), "#152330")
+    d = ImageDraw.Draw(image)
+    d.text((58, 38), title, font=font(35, bold=True), fill="#FFFFFF")
+    d.line((58, 102, 1742, 102), fill="#476277", width=2)
+    for i, line in enumerate(lines):
+        point = 34
+        while d.textlength(line, font=font(point, mono=True)) > 1670:
+            point -= 1
+        tint = (
+            "#FFDA91"
+            if line.startswith(
+                ("Guess", "Choose", "Without", "Input is", "Score:", "All matches", "Time bonus")
+            )
+            else "#F2F6FA"
+        )
+        d.text((60, 125 + i * 47), line, font=font(point, mono=True), fill=tint)
+    save(image, name + ".png")
 
 
 def code_and_terminal_assets() -> None:
-    code_image(
-        ROOT / "packages/mastermind_core/mastermind_core/feedback.py",
-        18,
-        55,
-        "code_feedback.png",
-        "Duplicate-safe feedback function",
+    clips = json.loads((ASSETS.parent / "capture_extracts.json").read_text(encoding="utf8"))
+    titles = {
+        "terminal_menu": "Main menu and invalid choice",
+        "terminal_game": "Two accepted turns",
+        "board": "Scores and history",
+        "recovery": "Correcting an impossible game",
+        "daily": "Offline daily practice",
+        "loss": "An unsuccessful last guess",
+        "privacy": "Visible entry in a redirected session",
+        "terminal_tests": "Selected command output",
+    }
+    for key, title in titles.items():
+        panel(key, title, clips[key].strip().splitlines())
+    core = ROOT / "packages/mastermind_core/mastermind_core"
+    cli = ROOT / "apps/cli/mastermind_cli"
+    for key, path, first, last in [
+        ("code_feedback", core / "feedback.py", "black = 0", "return Feedback("),
+        ("code_validation", core / "validation.py", "code = normalize_code(value)", "return code"),
+        ("code_cli_menu", cli / "app.py", 'self.output("\\n1. Start game', "choice = self.input("),
+        (
+            "code_submit_guess",
+            core / "engine.py",
+            "attempts = (*state.attempts",
+            "completed_at = timestamp",
+        ),
+        ("code_storage", cli / "storage.py", "def csv_safe", "return text"),
+    ]:
+        src = path.read_text(encoding="utf8").splitlines()
+        a = next(i for i, s in enumerate(src) if s.strip().startswith(first))
+        z = next(i for i, s in enumerate(src) if i > a and s.strip().startswith(last))
+        panel(
+            key,
+            f"{path.name}    /    lines {a + 1}-{z + 1}",
+            [f"{i + 1:3}   {s}" for i, s in enumerate(src[a : z + 1], a)],
+        )
+
+
+def processes() -> None:
+    flows = {
+        "normalize": (
+            "Normalising a guess",
+            "Trim the input",
+            "Compact letters?",
+            "Split by character",
+            "Check and split separators",
+            "Uppercase and validate",
+            "Reject an empty field before splitting. The board stays unchanged.",
+        ),
+        "matching": (
+            "Matching a pair of pegs",
+            "Read the next position",
+            "Same colour here?",
+            "Add one black peg",
+            "Save both unmatched pegs",
+            "Repeat for each position",
+            "At the end, sum the smaller unmatched count for each colour.",
+        ),
+        "sorting": (
+            "Constructing a leaderboard",
+            "Sort the valid records",
+            "Winning result?",
+            "Select daily or ordinary",
+            "Keep in history only",
+            "Print up to 20 per board",
+            "Rank by score descending, attempts ascending, then the earliest timestamp.",
+        ),
+        "points": (
+            "Awarding points",
+            "Read the final game state",
+            "Has the player won?",
+            "Add turns and difficulty",
+            "Award zero points",
+            "Save the result and version",
+            "Only a local daily win can earn the extra bonus of up to 60 points.",
+        ),
+        "random": (
+            "Computer secret generation",
+            "Read the validated configuration",
+            "Repeats allowed?",
+            "Choose once per position",
+            "Sample distinct colours",
+            "Return an ordered tuple",
+            "The palette must be at least as long as the code when repeats are forbidden.",
+        ),
+        "export": (
+            "Protecting an existing export",
+            "Check path and read the source",
+            "Can the file be read?",
+            "Write, flush and sync a temp file",
+            "Report the error and stop",
+            "Replace only after success",
+            "A failed write removes its temporary file. The original destination is left in place.",
+        ),
+    }
+    for name, (title, top, condition, yes, no, finish, note) in flows.items():
+        im, d = canvas(title, note)
+        for box, txt, c in [
+            ((410, 212, 1390, 314), top, BLUE),
+            ((98, 624, 854, 745), yes, GREEN),
+            ((946, 624, 1702, 745), no, CORAL),
+            ((410, 864, 1390, 966), finish, BROWN),
+        ]:
+            d.rounded_rectangle(box, 18, fill=PAPER, outline=c, width=5)
+            centered(d, box, txt, 33, bold=True)
+        d.polygon(
+            [(900, 367), (1330, 470), (900, 573), (470, 470)], fill=PALE_BLUE, outline=BLUE, width=4
+        )
+        centered(d, (552, 410, 1248, 530), condition, 31, bold=True)
+        arrow(d, (900, 315), (900, 365))
+        for x, start, txt in [(476, 470, "Yes"), (1324, 1330, "No")]:
+            arrow(d, (start, 474), (x, 621))
+            d.text((x + 25, 541), txt, fill=INK, font=font(29, bold=True))
+            if x == 476 or name not in {"sorting", "export"}:
+                arrow(d, (x, 746), (665 if x == 476 else 1135, 861))
+        save(im, name + ".png")
+
+
+def classes() -> None:
+    im, d = canvas(
+        "Class diagram",
+        "Selected attributes and types. The CLI creates the stored record after a game ends.",
     )
-    code_image(
-        ROOT / "apps/cli/mastermind_cli/terminal.py",
-        34,
-        80,
-        "code_cli_menu.png",
-        "Accessible ANSI peg rendering",
-    )
-    code_image(
-        ROOT / "packages/mastermind_core/mastermind_core/validation.py",
-        22,
-        69,
-        "code_validation.png",
-        "Input normalization and rule validation",
-    )
-    code_image(
-        ROOT / "packages/mastermind_core/mastermind_core/engine.py",
-        88,
-        137,
-        "code_submit_guess.png",
-        "Immutable attempt transition",
-    )
-    code_image(
-        ROOT / "apps/cli/mastermind_cli/storage.py",
-        254,
-        291,
-        "code_storage.png",
-        "Defensive CSV read and atomic export",
-    )
-    terminal_image(
-        "terminal_menu.png",
-        "Cipherboard CLI - menu validation",
-        "$ uv run python -m mastermind_cli\nMastermind Logic Lab\n\n1. Start game\n2. View local high scores\n3. View rules\n4. Export scores\n5. Exit\n6. Online features\nChoose an option: 9\nEnter a number from 1 to 6.\nChoose an option: 3\nMastermind rules\nA black peg means the right colour is in the right position.\nA white peg means the right colour is in a different position.",
-    )
-    terminal_image(
-        "terminal_game.png",
-        "Deterministic example game",
-        "Player name: Ada\nChoose difficulty: 2\nAvailable colours: R B G Y W K | Code length: 4 | Attempts: 10\nGuess (10 remaining): R R R R\nAttempt  Guess               Black  White\n      1  R R R R                 1      0\n9 attempts remaining.\nGuess (9 remaining): R B G Y\nAttempt  Guess               Black  White\n      1  R R R R                 1      0\n      2  R B G Y                 4      0\n8 attempts remaining.\nCode broken in 2 attempt(s)!\nScore: 1320",
-        colour_identifiers=True,
-    )
-    terminal_image(
-        "terminal_tests.png",
-        "Verification run - 25 November 2026",
-        "$ uv run pytest --cov=mastermind_core --cov=mastermind_cli --cov-branch\n142 passed | 0 skipped | 27.736 seconds\nCore 99.72% | combined core + CLI 75.87%\nIncludes real API authentication and two-client WebSocket rooms\n\n$ uv run ruff check .\nAll checks passed!\n\n$ uv run mypy .\nSuccess: no issues found in 83 source files\n\n$ pnpm validate\nFormatting, lint, types, 44 unit tests and production build passed",
-    )
+    for x, y, title, attrs in [
+        (
+            65,
+            226,
+            "GameConfig",
+            [
+                "colours : tuple",
+                "code_length : int",
+                "max_attempts : int",
+                "duplicates_allowed : bool",
+            ],
+        ),
+        (
+            675,
+            226,
+            "GameState",
+            [
+                "mode : GameMode",
+                "status : GameStatus",
+                "attempts : tuple",
+                "transition() : GameState",
+            ],
+        ),
+        (
+            1285,
+            226,
+            "AttemptRecord",
+            ["number : int", "guess : tuple", "feedback : Feedback", "submitted_at : datetime"],
+        ),
+        (
+            65,
+            700,
+            "ScoreRecord",
+            ["timestamp : str", "player_name : str", "score : int", "result : str"],
+        ),
+        (
+            675,
+            700,
+            "ScoreBreakdown",
+            ["attempts : int", "difficulty : int", "time : int", "total : int"],
+        ),
+        (1285, 700, "Feedback", ["black : int", "white : int"]),
+    ]:
+        d.rectangle((x, y, x + 450, y + 280), fill=PAPER, outline=BROWN, width=3)
+        d.rectangle((x, y, x + 450, y + 62), fill=BROWN)
+        d.text((x + 20, y + 10), title, fill=PAPER, font=font(32, bold=True))
+        for i, s in enumerate(attrs):
+            d.text((x + 17, y + 80 + i * 47), s, fill=INK, font=font(27, mono=True))
+    for start, end, label, at in [
+        ((674, 355), (517, 355), "1", (580, 307)),
+        ((1126, 355), (1283, 355), "0..20", (1165, 307)),
+        ((1510, 508), (1510, 699), "1", (1530, 579)),
+        ((900, 508), (900, 699), "0..1", (922, 579)),
+        ((722, 508), (362, 699), "CLI saves", (383, 546)),
+    ]:
+        arrow(d, start, end)
+        d.text(at, label, fill=BROWN, font=font(29, bold=True))
+    save(im, "classes.png")
 
 
 def main() -> None:
@@ -751,6 +802,8 @@ def main() -> None:
     gantt()
     module_graph()
     code_and_terminal_assets()
+    processes()
+    classes()
     manifest = {path.name: path.stat().st_size for path in sorted(ASSETS.glob("*.png"))}
     (ASSETS / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(f"Generated {len(manifest)} report figures in {ASSETS}")

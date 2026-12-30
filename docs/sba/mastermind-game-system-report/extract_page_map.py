@@ -1,52 +1,52 @@
-#!/usr/bin/env python3
-"""Extract physical heading pages from a rendered report for the static linked TOC."""
-
-from __future__ import annotations
+"""Validate the report navigation and optionally export heading locations."""
 
 import argparse
 import json
 import re
 from pathlib import Path
 
-import pdfplumber
+from pypdf import PdfReader
 
-HEADING_RE = re.compile(r"^(#{1,3})\s+(.+)$")
+BASE = Path(__file__).resolve().parent
 
 
-def normalize(value: str) -> str:
-    return re.sub(r"\s+", " ", value).casefold().strip()
+def compact(value: str) -> str:
+    return "".join(value.split())
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--source", type=Path, required=True)
-    parser.add_argument("--pdf", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--source", type=Path, default=BASE / "report_source.md")
+    parser.add_argument("--pdf", type=Path, default=BASE / "Mastermind_Game_System_SBA_Report.pdf")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-
-    headings = [
-        match.group(2)
-        for line in args.source.read_text(encoding="utf-8").splitlines()
-        if (match := HEADING_RE.match(line))
-    ]
-    with pdfplumber.open(args.pdf) as report:
-        pages = [normalize(page.extract_text() or "") for page in report.pages]
-
-    page_map: dict[str, int] = {}
-    unresolved: list[str] = []
-    for index, heading in enumerate(headings, start=1):
-        needle = normalize(heading)
-        matches = [page_number for page_number, text in enumerate(pages, start=1) if needle in text]
-        if matches:
-            page_map[f"h_{index}"] = matches[-1]
-        else:
-            unresolved.append(heading)
-
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(page_map, indent=2) + "\n", encoding="utf-8")
-    print(f"mapped={len(page_map)} unresolved={len(unresolved)}")
-    for heading in unresolved:
-        print(f"UNRESOLVED {heading}")
+    source = args.source.read_text(encoding="utf-8")
+    report = PdfReader(args.pdf)
+    if len(report.pages) != 75:
+        raise ValueError("The report must contain 75 physical pages including the cover.")
+    locations = {"Executive summary": 2}
+    figures = []
+    for n, section in enumerate(re.split(r"(?m)^# ", source)[1:], 6):
+        locations[section.splitlines()[0]] = n
+        figures.extend((s, n) for s in re.findall(r"(?m)^\[\[FIGURE:[^|]+\|(.+)\]\]$", section))
+    pages = [compact(page.extract_text()) for page in report.pages]
+    refs = {page.indirect_reference.idnum: n for n, page in enumerate(report.pages, 1)}
+    for heading, n in locations.items():
+        if not pages[n - 1].startswith(compact(heading)):
+            raise ValueError(f"Incorrect heading on page {n}: {heading}")
+    for caption, n in figures:
+        if compact(caption) not in pages[n - 1]:
+            raise ValueError(f"Missing figure on page {n}: {caption}")
+    entries = list(locations.items())
+    for n, expected in ((3, entries[:36]), (4, entries[36:]), (5, figures)):
+        links = report.pages[n - 1]["/Annots"]
+        for obj, (label, target) in zip(links, expected, strict=True):
+            destination = obj.get_object()["/Dest"]
+            if refs[destination[0].idnum] != target or compact(label) not in pages[n - 1]:
+                raise ValueError(f"Broken navigation on page {n}: {label}")
+    if args.output:
+        args.output.write_text(json.dumps(locations, indent=2) + "\n", encoding="utf-8")
+    print(f"Checked {len(locations)} section links and {len(figures)} figure links.")
 
 
 if __name__ == "__main__":
