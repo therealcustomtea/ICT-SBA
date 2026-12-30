@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import stat
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +16,13 @@ from mastermind_cli.online_client import ClientState, OnlineClient, OnlineError,
 
 def test_public_email_issuer_can_differ_from_the_internal_docker_api(tmp_path: Path) -> None:
     requests: list[httpx.Request] = []
+    metadata = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    version = tomllib.loads(metadata.read_text(encoding="utf-8"))["project"]["version"]
 
     def respond(request: httpx.Request) -> httpx.Response:
         requests.append(request)
         assert request.url.host == "api"
+        assert request.headers["user-agent"] == f"Cipherboard-CLI/{version}"
         if request.url.path.endswith("/verify"):
             return httpx.Response(303, headers={"location": "http://127.0.0.1:3000/en/profile"})
         return httpx.Response(200, json=session())

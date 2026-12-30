@@ -78,8 +78,26 @@ def centered(
     bold: bool = False,
 ) -> None:
     x1, y1, x2, y2 = box
-    f = font(size, bold=bold)
-    wrapped = textwrap.wrap(text, width=max(10, int((x2 - x1) / (size * 0.62))))
+    # Keep explicit rows in examples. Measure labels in the selected typeface.
+    while True:
+        f = font(size, bold=bold)
+        wrapped = []
+        for row in text.splitlines():
+            if draw.textlength(row, font=f) <= x2 - x1:
+                wrapped.append(row)
+            else:
+                wrapped.extend(
+                    textwrap.wrap(
+                        row, width=max(8, int((x2 - x1) / (size * 0.57))), break_long_words=False
+                    )
+                )
+        if len(wrapped) * size * 1.25 <= y2 - y1 and all(
+            draw.textlength(line, font=f) <= x2 - x1 for line in wrapped
+        ):
+            break
+        size -= 1
+        if size < 14:
+            raise ValueError(f"Label does not fit: {text}")
     line_h = size * 1.25
     total_h = len(wrapped) * line_h
     y = (y1 + y2 - total_h) / 2
@@ -180,11 +198,11 @@ def architecture() -> None:
 def cli_flow() -> None:
     image, draw = canvas(
         "Program control flow",
-        "The menu remains responsive after valid, invalid, and failed operations",
+        "Without --online the launcher shows eight choices. The --online flag opens the service menu directly.",
     )
     nodes = [
         ((680, 215, 1120, 315), "Start / parse arguments", BLUE),
-        ((580, 370, 1220, 490), "Local menu or --online", BROWN),
+        ((580, 370, 1220, 490), "Local menu", BROWN),
         ((90, 620, 500, 810), "1 Play / 8 Daily", CORAL),
         ((580, 620, 990, 810), "2 Scores / 7 History", GREEN),
         ((1070, 620, 1690, 810), "3 Rules / 4 Export / 6 Online", BLUE),
@@ -197,7 +215,7 @@ def cli_flow() -> None:
         arrow(draw, (900, 490), (target_x, 620), colour=MUTED, width=4)
     draw.text(
         (150, 900),
-        "5 Exit locally | 0 Exit online | invalid input explains the range",
+        "5 exits local play. Online menus use 0 to go back. Invalid numbers prompt a retry.",
         font=font(28),
         fill=MUTED,
     )
@@ -213,7 +231,7 @@ def ipo_cycle() -> None:
         (
             (90, 300, 530, 820),
             "INPUT",
-            "Player name\nDifficulty/custom settings\nSecret (hidden if human)\nGuess or quit",
+            "Player name\nDifficulty/custom settings\nHuman secret if needed\nGuess or quit",
             CORAL,
             PALE_CORAL,
         ),
@@ -261,7 +279,7 @@ def state_machine() -> None:
     arrow(draw, (690, 560), (780, 730), colour=YELLOW)
     draw.text((350, 450), "create_game", font=font(22), fill=MUTED)
     draw.text((900, 330), "all black", font=font(22), fill=MUTED)
-    draw.text((1040, 470), "attempts exhausted", font=font(22), fill=MUTED)
+    draw.text((1040, 470), "last miss", font=font(22), fill=MUTED)
     draw.text((900, 610), "quit", font=font(22), fill=MUTED)
     save(image, "state_machine.png")
 
@@ -334,15 +352,15 @@ def data_model() -> None:
 def validation_flow() -> None:
     image, draw = canvas(
         "Guess validation decision flow",
-        "Rejected input returns a precise error and consumes no attempt",
+        "At the guess prompt, quit abandons the match before validation. Other invalid input costs no turn.",
     )
     steps = [
-        ("Raw input", 105, BLUE),
-        ("Empty / quit?", 360, YELLOW),
-        ("Separators valid?", 615, YELLOW),
-        ("Correct length?", 870, YELLOW),
-        ("Known colours?", 1125, YELLOW),
-        ("Duplicates allowed?", 1380, YELLOW),
+        ("Raw input", 165, BLUE),
+        ("Nonempty?", 410, YELLOW),
+        ("Separators valid?", 655, YELLOW),
+        ("Correct length?", 900, YELLOW),
+        ("Known colours?", 1145, YELLOW),
+        ("Repeat rule met?", 1390, YELLOW),
         ("Accepted tuple", 1635, GREEN),
     ]
     y = 440
@@ -356,10 +374,10 @@ def validation_flow() -> None:
     centered(
         draw,
         (560, 720, 1240, 870),
-        "Any failed check -> DomainError with stable code + safe message\nCLI displays the message, keeps the state active, and asks again",
+        "Failure raises a DomainError with a code and message\nCLI displays the message, keeps the state active, and asks again",
         27,
     )
-    for x in (360, 615, 870, 1125, 1380):
+    for _, x, _ in steps[1:-1]:
         arrow(draw, (x, 510), (900, 700), colour=RED, width=3)
     save(image, "validation_flow.png")
 
@@ -382,14 +400,14 @@ def csv_pipeline() -> None:
             "csv_safe prefixes\nformula-like values\nUTF-8 + newline=''",
             YELLOW,
         ),
-        ((840, 300, 1145, 760), "Persist", "create directory\nheader once\nflush + fsync", GREEN),
+        ((825, 300, 1102, 760), "Persist", "create directory\nheader once\nflush + fsync", GREEN),
         (
-            (1220, 300, 1525, 760),
+            (1150, 300, 1432, 760),
             "Read/sort",
-            "skip malformed rows\nscore desc\nattempts asc",
+            "score descending\nattempts ascending\ntimestamp ascending",
             BLUE,
         ),
-        ((1560, 300, 1740, 760), "Export", "temporary file\nos.replace\natomic result", BROWN),
+        ((1480, 300, 1740, 760), "Export", "temporary file\nos.replace", BROWN),
     ]
     for box, title, body, colour in items:
         card(draw, box, title, body, accent=colour)
@@ -636,7 +654,12 @@ def code_and_terminal_assets() -> None:
     ]:
         src = path.read_text(encoding="utf8").splitlines()
         a = next(i for i, s in enumerate(src) if s.strip().startswith(first))
-        z = next(i for i, s in enumerate(src) if i > a and s.strip().startswith(last))
+        z = next(
+            i
+            for i, s in enumerate(src)
+            if i > a
+            and (s.strip() == last if key == "code_storage" else s.strip().startswith(last))
+        )
         panel(
             key,
             f"{path.name}    /    lines {a + 1}-{z + 1}",
@@ -648,12 +671,12 @@ def processes() -> None:
     flows = {
         "normalize": (
             "Normalising a guess",
-            "Trim the input",
+            "Trim and check text input",
             "Compact letters?",
             "Split by character",
-            "Check and split separators",
+            "Split at valid separators",
             "Uppercase and validate",
-            "Reject an empty field before splitting. The board stays unchanged.",
+            "Reject blanks, reserved input and malformed separators before splitting.",
         ),
         "matching": (
             "Matching a pair of pegs",
@@ -669,7 +692,7 @@ def processes() -> None:
             "Sort the valid records",
             "Winning result?",
             "Select daily or ordinary",
-            "Keep in history only",
+            "Keep for history and export",
             "Print up to 20 per board",
             "Rank by score descending, attempts ascending, then the earliest timestamp.",
         ),
@@ -677,10 +700,10 @@ def processes() -> None:
             "Awarding points",
             "Read the final game state",
             "Has the player won?",
-            "Add turns and difficulty",
+            "Base score plus eligible bonus",
             "Award zero points",
             "Save the result and version",
-            "Only a local daily win can earn the extra bonus of up to 60 points.",
+            "Option 8 adds up to 60 points on a win. Other scores use the base calculation.",
         ),
         "random": (
             "Computer secret generation",
@@ -689,7 +712,7 @@ def processes() -> None:
             "Choose once per position",
             "Sample distinct colours",
             "Return an ordered tuple",
-            "The palette must be at least as long as the code when repeats are forbidden.",
+            "Ordinary computer games use SystemRandom. Local daily practice follows a separate date-based path.",
         ),
         "export": (
             "Protecting an existing export",

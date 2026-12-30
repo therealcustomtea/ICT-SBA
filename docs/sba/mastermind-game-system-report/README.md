@@ -18,7 +18,8 @@ The optional page map records the physical location of each heading. The checker
 
 ## Verification evidence
 
-- [Measurement summary](verification.json) records the application baseline, the [Linux run](https://github.com/therealcustomtea/ICT-SBA/actions/runs/52771680443) and the separate Windows selection. The Windows percentages include the CLI. The Linux coverage measurement targets the core alone.
+- [Measurement summary](verification.json) records the application baseline, the [Linux run](https://github.com/therealcustomtea/ICT-SBA/actions/runs/52774931550) and the separate Windows selection. The Windows percentages include the CLI. The Linux coverage measurement targets the core alone.
 - [Terminal extracts](capture_extracts.json) contain scripted inputs and captured responses from the extracted game, with repeated menus and empty hand-off lines condensed. Ada, Bea, Cal and Test are fixture names.
 - From the repository root, run `uv run python docs/sba/mastermind-game-system-report/check_feedback.py` for the independent 390,625-pair check. This covers four positions and five colours with repeats.
+- Run `uv run python docs/sba/mastermind-game-system-report/check_examples.py` from the repository root to compare report tables with the application. The checks include invalid settings, the manual’s two-black and one-white example, score versions, time boundaries and ranking ties.
 - The peer decisions come from [the issue-resolution record](../../../submission/6B_04_Chan_Yu_Shing/Issue_Resolution_Status.md). Section 6.11 is a proposed usability protocol. No participant ratings or completion times were collected.

@@ -2,7 +2,7 @@
 
 Mastermind is a deductive code-breaking game. A Code Maker selects a hidden ordered sequence of colour identifiers and a Code Breaker submits guesses. After each valid guess, the system returns black feedback pegs for correct colours in correct positions and white feedback pegs for correct colours in wrong positions. The computational challenge is not simply comparing two lists: duplicate colours must be counted once, invalid data must never alter the game, terminal states must stop accepting guesses, and the final result must be saved reliably.
 
-Release 1.2.0 delivers this solution through a Python command-line interface (CLI) with offline play and the account-backed workflows available in the graphical product. The terminal application is intentionally understandable as an SBA program, but it is not a disposable prototype. It imports the same `mastermind_core` package as the production web API. This makes the CLI a compact demonstration of decomposition, selection, iteration, validation, structured data, file handling, testing, and defensive programming.
+Release 1.2.0 implements these rules through a Python command-line interface (CLI) with offline play and the account-backed workflows available in the graphical product. The terminal application is intentionally understandable as an SBA program, but it is not a disposable prototype. It imports the same `mastermind_core` package as the production web API. This makes the CLI a compact demonstration of decomposition, selection, iteration, validation, structured data, file handling, testing, and defensive programming.
 
 [[FIGURE:architecture.png|Figure 1. The terminal, shared rule engine and two storage paths.]]
 
@@ -12,7 +12,7 @@ The assessed program is the Python game inside the revised source archive. A pla
 
 # 1.1   Players and their needs
 
-The physical Mastermind board uses coloured pegs and small feedback pegs. Converting it into a CLI requires a stable text representation. The program uses the identifiers `R`, `B`, `G`, `Y`, `W`, `K`, `O`, `P`, `C`, and `M`. Interactive terminals style each letter in its matching colour, while the letter remains the authoritative value. A user may enter a compact code such as `RBGY` or a separated form such as `R B G Y`, `R,B,G,Y`, or `R-B-G-Y`. All valid forms become the same immutable tuple.
+The physical Mastermind board uses coloured pegs and small feedback pegs. Converting it into a CLI requires a stable text representation. The read-only COLOUR_NAMES mapping defines the palette order. R, B, G, Y and W stand for red, blue, green, yellow and white. K, O, P, C and M add black, orange, purple, cyan and magenta. On compatible terminals, ANSI styling adds colour. The letters still identify each peg in plain text. A user may enter a compact code such as `RBGY` or a separated form such as `R B G Y`, `R,B,G,Y`, or `R-B-G-Y`. All valid forms become the same immutable tuple.
 
 The first implementation boundary is between interaction and rules. `mastermind_cli.app` owns prompts, menus, and display. `mastermind_core` owns configuration invariants, code validation, feedback, state transitions, secret generation, and scoring. `mastermind_cli.storage` owns local CSV persistence. This separation reduces coupling: a change in terminal wording does not change the scoring formula, while a correction to feedback automatically benefits both the CLI and API.
 
@@ -38,7 +38,7 @@ The application must let a player finish and review a game using only a keyboard
 
 - Provide eight choices, including recent matches, offline daily practice and online play.
 - Offer Easy, Normal, Hard, Expert, and Custom configurations.
-- Support both computer and human Code Makers, hiding the secret when the terminal supports it and warning otherwise.
+- Allow a human Code Maker in local Custom games. Warn before visible entry if hidden input is unavailable.
 - Normalize readable input formats and reject invalid guesses without consuming an attempt.
 - Calculate duplicate-safe black and white feedback.
 - Display a colour-assisted, letter-labelled attempt history and attempts remaining after every accepted guess.
@@ -65,7 +65,7 @@ The local application takes responsibility for rule enforcement and the integrit
 
 # 1.3   Requirements and acceptance criteria
 
-The minimum viable system is a menu-driven Python program that generates a legal secret, accepts guesses, returns correct feedback, ends at the right time, and stores results. The delivered system exceeds this baseline through custom constraints, pass-and-play, hidden secret entry, immutable domain objects, versioned scoring, formula-injection protection, atomic exports, malformed-row recovery, automated regression tests, and cross-platform installers.
+The minimum viable system is a menu-driven Python program that generates a legal secret, accepts guesses, returns correct feedback, ends at the right time, and stores results. The delivered system exceeds this baseline through custom constraints, pass-and-play, a warning before visible secret entry, immutable domain objects, versioned scoring, formula-injection protection, atomic exports, malformed-row recovery, automated regression tests, and cross-platform installers.
 
 **Table 4. Minimum requirements and release evidence**
 
@@ -83,7 +83,7 @@ The minimum viable system is a menu-driven Python program that generates a legal
 
 An invalid guess that consumes one turn is a failure even when the following guess wins. A malformed source file that silently replaces a valid export with an empty file is also a failure. The checks therefore inspect state before and after each action. A success message alone would miss both defects.
 
-Development followed an iterative cycle: define requirements, analyse constraints, design boundaries, implement, test, and evaluate. Rule and network failures prompted corrections. Section 7 records the safeguards. Appendix 9.1 shows the planned sequence.
+Development moved from requirements and design to implementation, testing and review. Rule and network failures prompted corrections. Section 7 records the safeguards. Appendix 9.1 shows the planned sequence.
 
 # 1.4   Measuring success
 
@@ -134,9 +134,9 @@ System analysis identifies the technologies, interaction model, operating assump
 
 ## Language and runtime
 
-Python 3.13.14 is the pinned project runtime. Python suits the task because its sequence operations, dataclasses, enums, standard-library CSV support, `Counter`, and testing ecosystem express the problem directly. Type annotations improve readability and allow mypy to detect mismatched values before execution. The project uses modern syntax such as `StrEnum`, `slots=True`, union types, and `zip(..., strict=True)`.
+The development environment pins Python 3.13.14. Python suits the task because its sequence operations, dataclasses, enums, standard-library CSV support, `Counter`, and testing ecosystem express the problem directly. Type annotations improve readability and allow mypy to detect mismatched values before execution. The project uses `StrEnum`, `slots=True`, union types, and `zip(..., strict=True)`.
 
-The language choice also supports safe standard-library components. `secrets.SystemRandom` supplies operating-system randomness for normal secret generation. `getpass` hides a human Code Maker's input. `csv.DictReader` and `DictWriter` preserve an explicit schema. `tempfile.mkstemp` and `os.replace` support atomic export. The program does not use `eval`, shell interpolation, or a custom CSV parser.
+The language choice also supports safe standard-library components. `secrets.SystemRandom` supplies operating-system randomness for normal secret generation. On supported terminals, getpass hides the local Code Maker’s input. `csv.DictReader` and `DictWriter` preserve an explicit schema. `tempfile.mkstemp` and `os.replace` support atomic export. The program does not use `eval`, shell interpolation, or a custom CSV parser.
 
 **Table 7. Language features used by the game**
 
@@ -202,11 +202,11 @@ Options 2 and 7 answer different questions. A win earns a position on a board, w
 
 # 2.3   Accessible terminal output
 
-Output is also injected. Production uses `print`. Tests append each message to a list. The CLI uses safe user-facing `DomainError.message` values rather than tracebacks or internal object representations. Tabular rows calculate padding from the unstyled guess, so invisible ANSI control sequences cannot shift the Black and White columns.
+The CLI accepts an output function. The default is print. Tests can collect messages in a list. Validation errors appear at the prompt. The display calculates padding from the plain guess before adding ANSI styles, so the Black and White columns stay aligned.
 
-`terminal.py` maps all ten identifiers to readable ANSI styles and resets formatting after every letter. Capability detection enables styling only for an interactive stream, unless `FORCE_COLOR` is set. `NO_COLOR` and `TERM=dumb` take priority. This keeps saved logs, pipes, automated tests, and assistive text workflows free of control sequences.
+The terminal checks NO_COLOR and TERM=dumb first. Either disables ANSI colour. Otherwise, a non-empty FORCE_COLOR value other than 0 or false can enable it even for a redirected stream. Without an override, the program checks whether the output stream is a terminal.
 
-Output follows progressive disclosure: the main menu is short, rules are shown on request, game parameters appear once a session begins, history appears after accepted attempts, and a warning appears only when persistence fails. This keeps routine play readable while retaining diagnostic information.
+The controller prints the colour key before guessing. Human Custom games also show it before secret entry. Warnings can appear during the hand-off, when the score file contains malformed records or when a save or export fails.
 
 ## Redundant cues
 
@@ -238,7 +238,7 @@ A test supplies a temporary score store, an input function that consumes prepare
 
 # 3   Game board and rules
 
-The board is the ordered history of accepted guesses. Each row records a turn number, the guess, two counts and a time. Its width follows the configured code length. A maximum attempt count bounds its height. The terminal reads the same attempt tuple as the scoring code, so it has no second record to reconcile.
+The board lists the accepted guesses in order. Each stored attempt has a number, guess, feedback and submission time. The local display shows counts and symbols but omits the time. Its width follows the configured code length. A maximum attempt count bounds its height. The terminal reads the same attempt tuple as the scoring code, so it has no second record to reconcile.
 
 General parameters define the legal game space. The palette contains 5–10 unique identifiers. Code length is 3–6. Maximum attempts is 1–20. Duplicates may be allowed or forbidden and the Code Maker may be a computer or human. Offline scores stay in CSV and do not enter the server leaderboard. Online mode submits difficulty, visibility, and configuration to the API, which decides ranking eligibility. The terminal cannot award itself a ranked result.
 
@@ -272,13 +272,13 @@ Official settings are stored as `GameConfig` constants in a dictionary keyed by 
 
 [[FIGURE:presets_chart.png|Figure 4. Attempts available for each computer preset.]]
 
-The ranked flag records eligibility under preset rules. Offline results stay local. Easy has 5 × 4 × 3 × 2 = 120 legal ordered codes. Normal has 6 to the fourth power, or 1,296. Hard has 32,768 and Expert has 1,000,000. More combinations do not directly predict human difficulty because each response eliminates several possibilities. They explain why exhaustive guessing is impractical within eight Expert turns.
+Ranked is the preset’s configuration flag. The server checks eligibility separately. Local boards use wins, including Custom wins. Easy has 5 × 4 × 3 × 2 = 120 legal ordered codes. Normal has 6 to the fourth power, or 1,296. Hard has 32,768 and Expert has 1,000,000. More combinations do not directly predict human difficulty because each response eliminates several possibilities. They explain why exhaustive guessing is impractical within eight Expert turns.
 
 # 3.2   Player roles and constraints
 
-The Code Maker fixes a secret before the first guess. The Code Breaker receives only feedback until the game ends. A computer creates the secret for a preset. Custom mode also permits a second person to supply it. Both paths use the same validation rules. The local controller holds the sequence separately from the board.
+The Code Maker fixes a secret before the first guess. The Code Breaker receives only feedback until the game ends. A computer creates the secret for each local preset. Custom mode also permits a second person to supply it. Both paths use the same validation rules. The local controller holds the sequence separately from the board.
 
-Constraints protect both the rules and data integrity. Configuration constraints are enforced when `GameConfig` is constructed, so invalid presets cannot exist. Guess constraints are enforced before an `AttemptRecord` is created. State constraints reject attempts after a terminal result. Persistence constraints require the full CSV header and parse each row defensively.
+Constraints protect both the rules and data integrity. GameConfig checks palette membership and size, length, attempts, the repeat constraint and time-bonus bounds during construction. Guess constraints are enforced before an `AttemptRecord` is created. State constraints reject attempts after a terminal result. Persistence constraints require the full CSV header and parse each row defensively.
 
 The most important gameplay constraint is single-use feedback: one secret peg can contribute to at most one black or white peg. Exact matches must be removed before colour-only matches are counted. Other important constraints include no duplicate palette identifiers, enough colours when repetition is forbidden, a stable score version, and no secret in local score data.
 
@@ -315,13 +315,13 @@ The Input-Process-Output cycle describes the program independently of implementa
 
 Command inputs are line-oriented strings. `.strip()` removes accidental surrounding spaces, `.casefold()` supports case-insensitive commands, and numeric prompts convert with `int` inside a retry loop. Guess input accepts letters without separators or tokens separated by whitespace, commas, or hyphens. A case-insensitive `quit` command abandons the active game.
 
-Input functions are injected into `MastermindCLI`, which is significant for testability. Production uses `input` and `getpass`. Tests supply deterministic callables. This avoids patching the entire terminal and makes every prompt path reproducible.
+Input functions are injected into `MastermindCLI`, which is significant for testability. Production uses `input` and `getpass`. Tests supply deterministic callables. This lets tests check the next prompt as well as the message that came before it.
 
 # 3.5   Match history and scores
 
-The same file supplies three views. High scores rank winning records. History orders all readable outcomes by timestamp and computes the fraction won. Export writes the full set in score order. Applying the winner filter inside the file reader would quietly change the denominator in the history view.
+The same file supplies three views. High scores rank winning records. History displays the newest 20 readable rows and calculates the win rate across all readable records. Export writes the full set in score order. Applying the winner filter inside the file reader would quietly change the denominator in the history view.
 
-[[FIGURE:board.png|Figure 8. Two menu choices after one win, one loss and one quit.]]
+[[FIGURE:board.png|Figure 8. Options 2 and 7 after a win, loss and quit. Repeated menu omitted.]]
 
 **Table 13. Three views of the same saved records**
 
@@ -336,15 +336,15 @@ The display truncates timestamps to minutes. The CSV retains fractions of a seco
 
 # 3.6   File design and ownership
 
-CSV export reads the validated local records, writes them to a temporary file in the destination directory, flushes and synchronizes the file, and then atomically replaces the requested target. If writing fails, the temporary file is removed and the old destination remains intact. Values beginning with spreadsheet formula markers are prefixed with an apostrophe.
+CSV export reads the validated local records, writes them to a temporary file in the destination directory, flushes and synchronizes the file, and then atomically replaces the requested target. If writing fails, the exporter tries to remove the temporary file and leaves the old destination intact. Values beginning with spreadsheet formula markers are prefixed with an apostrophe.
 
-The export always writes the canonical 13-column header even when there are no records. This produces a useful empty dataset and simplifies downstream processing. The default path is `mastermind_scores.csv`, but the user may enter another path.
+An empty history produces a header-only export. A missing source file counts as empty. A malformed header in an existing file instead stops export. The default target is mastermind_scores.csv.
 
 [[FIGURE:csv_pipeline.png|Figure 9. The append and export paths have different failure behaviour.]]
 
 ## File locations
 
-The source launcher resolves its own package location. By default the checkout and extracted submission use the data directory beneath their own root. An installed package uses the home directory under .cipherboard. The MASTERMIND_SCORE_PATH setting overrides this location. The export destination is chosen separately and may be relative to the working directory.
+The launcher resolves packages from its own folder. CSVScoreStore resolves the history path separately. By default the checkout and extracted submission use the data directory beneath their own root. An installed Python package defaults to ~/.cipherboard/high_scores.csv. The desktop wrapper uses the installation’s data directory. The MASTERMIND_SCORE_PATH setting overrides this location. The export destination is chosen separately and may be relative to the working directory.
 
 The local score file contains a name and a time, so a shared computer can reveal who played. A nickname is sufficient. Anyone sharing the archive should leave personal results and session files outside it.
 
@@ -357,7 +357,7 @@ The writer produces one header and one record per completed local game, includin
 | CSV column in file order | Type | Example from a Normal win |
 | --- | --- | --- |
 | timestamp | UTC ISO 8601 text | 2026-12-30T09:00:00+00:00 |
-| player_name | Spreadsheet-safe text | Ada |
+| player_name | Escaped text | Ada |
 | mode | Text | solo |
 | difficulty | Text | normal |
 | code_maker | Text | computer |
@@ -372,7 +372,7 @@ The writer produces one header and one record per completed local game, includin
 
 ## Validation on read
 
-The reader checks for all required field names, rejects missing values, converts five integer fields and accepts true or false without regard to case. It recognises won, lost and abandoned. A malformed row is skipped with a warning. Extra columns are tolerated. The reader does not recompute every recorded score, authenticate the writer or verify every timestamp.
+The reader requires all 13 column names and rejects rows with missing fields. It converts five fields to integers and accepts true or false regardless of case. The result must be won, lost or abandoned. Extra columns are tolerated. The reader skips invalid rows with warnings, but it does not recompute scores, check every range or parse timestamps as dates.
 
 Neither the secret nor the full sequence of guesses belongs in this file. Attempts used is sufficient to rank a record. A replay feature would need a separate design and a decision about how long to keep the extra information.
 
@@ -399,13 +399,13 @@ Keep a local append-only history for this release. A full rewrite belongs to the
 
 # 4   Program design
 
-Program design translates the analysis into components, flows, and data contracts before implementation details are considered. The design uses a controller (`MastermindCLI`), a pure domain package (`mastermind_core`), and a local repository adapter (`CSVScoreStore`).
+Program design translates the analysis into components, flows, and data contracts before implementation details are considered. The design uses a controller (`MastermindCLI`), a shared rules package (`mastermind_core`), and a local repository adapter (`CSVScoreStore`).
 
 [[FIGURE:cli_flow.png|Figure 10. Actions available from the main loop. Option 5 exits.]]
 
 ## Session boundaries
 
-Selecting a local game invokes play_game. On return the controller displays the main menu again. Quit during a game abandons only that match. Exit at the main menu returns status zero. In a fresh session the number of turns comes from the new configuration, even if a previous game ended with none remaining.
+Selecting a local game invokes play_game. On return the controller displays the main menu again. Typing quit at the guess prompt abandons only that match. End-of-input or a keyboard interrupt exits the session without appending a result for an unfinished game. Exit at the main menu returns status zero. In a fresh session the number of turns comes from the new configuration, even if a previous game ended with none remaining.
 
 The CLI does not provide an undo command for accepted guesses. This is a deliberate integrity rule: feedback changes the player's knowledge, so removing an attempt would allow trial information without cost. The immutable attempt tuple also makes silent deletion unnatural.
 
@@ -420,10 +420,10 @@ The same guess can arrive as compact letters, separated text or an existing toke
 ## Pseudocode
 
 ```
-trim outer whitespace
-reject blank, quit and missing fields
+trim outer whitespace and reject blank or reserved input
+reject leading, trailing or adjacent comma or hyphen delimiters
 if compact letters then take one character per token
-otherwise split at spaces, commas or hyphens
+otherwise split at whitespace, commas or hyphens
 uppercase tokens and return a tuple
 ```
 
@@ -436,7 +436,7 @@ uppercase tokens and return a tuple
 | Separator check | One comma, one hyphen, spaces | No missing field |
 | Split | `["r", "b", "g", "y"]` | Delimited branch |
 | Uppercase | `("R", "B", "G", "Y")` | Same result as `rbgy` |
-| Validate for Normal | Four enabled pegs | Accept one attempt |
+| Validate for Normal | Four enabled pegs | Valid for submission |
 
 The sequence branch trims each supplied token and rejects empty elements. A scan of an input with m characters requires work proportional to m for ordinary input. The code tests adjacent separators before splitting so that a missing field cannot disappear.
 
@@ -458,7 +458,7 @@ Guess validation is deliberately completed before feedback or attempt constructi
 | RRGY | Easy | Repeated R is forbidden. |
 | RRGY | Normal | Four enabled positions with repeats allowed. |
 
-The controller treats quit as a command before submitting a guess. Other failures return to the prompt without storing an attempt. An interface that removes all punctuation first would incorrectly accept some missing tokens.
+The controller treats quit as a command at the guess prompt. Other failures return to the prompt without storing an attempt. An interface that removes all punctuation first would incorrectly accept some missing tokens.
 
 # 4.3   Matching duplicate colours
 
@@ -485,7 +485,7 @@ return black and white
 | 3 | G / R | 1 | RG | BR |
 | 4 | B / R | 1 | RGB | BRR |
 
-The remaining sides share one R and one B. The answer is one black and two white. With n positions the scan and count take expected O(n) time and O(n) temporary storage. Section 6.5 checks this result by a different method.
+The unmatched sides share one R and one B. The answer is one black and two white. With n positions the scan and count take expected O(n) time and O(n) temporary storage. Section 6.5 checks this result by a different method.
 
 # 4.4   Why a peg cannot score twice
 
@@ -501,7 +501,7 @@ For each colour, the total possible matches equal the smaller of its two frequen
 
 `generate_secret` accepts a `GameConfig` and optional random-source protocol. With duplicates allowed, it chooses independently for each position. Without duplicates, it samples distinct colours. Production defaults to `secrets.SystemRandom`. Tests inject a seeded generator for repeatability.
 
-Human-generated secrets pass through `validate_code`. Both paths therefore guarantee correct length, known colours, and compliance with the duplicate rule before play begins.
+A human enters the secret in local Custom mode. The controller validates that input before the hand-off. The engine validates the secret and guess again on each submission.
 
 [[FIGURE:random.png|Figure 15. Ordinary computer games follow one of two sampling rules.]]
 
@@ -526,7 +526,7 @@ The draws illustrate the two paths. They are not a claim about the next random o
 
 # 4.6   Calculating a score
 
-Ordinary scoring values a saved attempt at 100 points. A win on the final turn still earns one unit. Daily practice uses a separate score version, allowing the file reader to preserve the original total.
+Ordinary scoring values a saved attempt at 100 points. A win on the final turn still earns one unit. The ordinary version is score_v1. Option 8 starts from this score and records a separate local_daily_v1 breakdown.
 
 [[FIGURE:points.png|Figure 16. The ordinary score is computed before the local daily adjustment.]]
 
@@ -535,9 +535,10 @@ Ordinary scoring values a saved attempt at 100 points. A win on the final turn s
 ```
 if result is not won then return zero
 turns = 100 × (limit - used + 1)
-difficulty = 50 × length + 20 × colours + repeat allowance
-add 100 in the allowance only when repeats are enabled
-return turns + difficulty + eligible local bonus
+allowance = 100 if repeats are enabled, otherwise 0
+difficulty = 50 × length + 20 × colours + allowance
+bonus = max(0, 60 - whole seconds) for option 8, otherwise 0
+return turns + difficulty + bonus
 ```
 
 **Table 20. Ordinary and daily scoring on turn three**
@@ -553,7 +554,7 @@ The calculation uses a fixed number of arithmetic operations. A bonus capped at 
 
 # 4.7   Daily practice and fairness
 
-Option 8 chooses the UTC date, copies Normal settings and marks the game unranked. The offline puzzle uses a public seed so that devices can reproduce it. The same date may be played repeatedly. Practice and official competition have separate records.
+Option 8 copies Normal settings, sets time_bonus_cap to 60 and marks the game unranked. Timing starts at game creation. The controller reads the UTC date once per game. The offline puzzle uses a public seed so that devices can reproduce it. The same date may be played repeatedly. Practice and official competition have separate records.
 
 [[FIGURE:daily.png|Figure 17. Quitting a local daily game produces no time bonus.]]
 
@@ -573,7 +574,7 @@ A clock that moves backwards is clamped to zero elapsed seconds. This adjustment
 
 # 4.8   Ranking and tie-breaks
 
-The file reader uses the ascending key (negative score, attempts used, timestamp). This dry run uses illustrative Custom records on one UTC date. It isolates equal scores and equal turn counts.
+The file reader sorts by negative score, then attempts used, then UTC timestamp text. These illustrative Custom games use five colours, four positions and no repeats. The turn limits in input order are 9, 8, 8, 10, 10 and 6. Each win has 300 difficulty points.
 
 [[FIGURE:sorting.png|Figure 18. Ranked and unranked views share one set of readable records.]]
 
@@ -596,7 +597,7 @@ enumerate at most 20 per board
 | Eva | lost | (0, 10, 09:40) | 6 | — |
 | Fan | won | (−800, 2, 09:50) | 4 | 4 |
 
-Chi wins the tie on time. Bo beats Ada on attempts. Fan ranks fourth. The two zero scores stay in history. The win rate is 4/6, or 66.7%. Reading m records and sorting them takes O(m log m) time and O(m) storage.
+Chi wins the tie by earlier recording time, not elapsed play time. Bo beats Ada on attempts. Both zero scores count toward the 4/6 win rate of 66.7%. Sorting m rows takes O(m log m) time and O(m) space.
 
 # 4.9   State transitions and the final turn
 
@@ -618,7 +619,7 @@ The order of the two terminal checks protects the last-turn win. Once a game is 
 
 # 4.10   Exporting results safely
 
-The destination must differ from the active history file. A broken header is a file-level fault. A single invalid row can be skipped with a warning while preserving the remaining records.
+The destination must differ from the active history file. A missing file counts as empty. An invalid header blocks export. A single invalid row can be skipped with a warning while preserving the remaining records.
 
 [[FIGURE:export.png|Figure 20. The replacement step follows successful writing and synchronisation.]]
 
@@ -644,13 +645,13 @@ Writing the output is linear in the number of rows after sorting. The current re
 
 # 5   Implementation
 
-The overall design can be summarised as “functional core, imperative shell.” The core receives values and returns validated values or new state. The CLI shell performs input/output. The storage adapter performs file effects. Dependency injection supplies input, secret input, output, store, and random source for tests.
+The rules package validates values and computes new states. The controller handles prompts and output. CSVScoreStore handles file access. Tests can supply input, secret input, output and storage to MastermindCLI. The optional random source belongs to generate_secret, a separate function.
 
-This structure produces maintainability and confidence. Pure rule functions are easy to test exhaustively. Terminal integration is tested with scripted input. File handling is tested in temporary directories. The same core can be reused by another interface without translating the rules.
+The pure comparison and scoring functions can be exercised directly. Other operations depend on a clock, random source or file. Tests control those inputs when a known result is required.
 
 ## Starting the program
 
-Initialization occurs at two levels. Package initialization exports the public domain API from `mastermind_core.__init__`, so consumers do not depend on private module paths. Runtime initialization constructs a `MastermindCLI` with default terminal input, hidden secret input, printed output, and a CSV store at `data/high_scores.csv`. Tests replace those dependencies with in-memory callables and temporary paths.
+The command-line entry point imports the local controller first. The score store uses the path rules in section 3.6. The --online flag bypasses the local menu and loads the service client immediately.
 
 The first visible action is printing `Mastermind Logic Lab`, followed by the menu. Selecting Start performs a second, game-specific initialization: name, configuration, secret, mode, active state, and attempt history. No result file is created merely by launching the program. It is created only when the first terminal result is appended.
 
@@ -660,7 +661,7 @@ For a local run the launcher adds the two project package directories before imp
 
 # 5.1   Classes and relationships
 
-A frozen dataclass groups fields that must stay consistent. The game state holds a configuration and a tuple of zero to twenty attempts. Each attempt owns one feedback value. During play the score can be absent. Once the game ends, the CLI uses selected fields to create a separate score record.
+The model uses @dataclass(frozen=True, slots=True). Its fields cannot be reassigned in ordinary use, and instances have no per-object attribute dictionary. The game state holds a configuration and a tuple of zero to twenty attempts. Each attempt owns one feedback value. During play the score can be absent. Once the game ends, the CLI uses selected fields to create a separate score record.
 
 [[FIGURE:classes.png|Figure 22. UML class diagram showing selected fields and multiplicities.]]
 
@@ -676,9 +677,9 @@ The central data structures are frozen dataclasses with slots. Freezing prevents
 
 | Structure | Important fields | Responsibility |
 |---|---|---|
-| `GameConfig` | colours, length, attempts, duplicate rule, Code Maker | Defines and validates the legal game space |
-| `Feedback` | black, white | Stores one bounded comparison result |
-| `AttemptRecord` | number, guess, feedback, timestamp | Represents one accepted guess |
+| `GameConfig` | colours, code_length, max_attempts, duplicates_allowed, code_maker | Defines and validates the legal game space |
+| `Feedback` | black, white | Stores two non-negative counts |
+| `AttemptRecord` | number, guess, feedback, submitted_at | Represents one accepted guess |
 | `ScoreBreakdown` | attempts, difficulty, time, total, version | Makes scoring auditable |
 | `GameState` | config, mode, status, attempts, timestamps, score | Holds the full rule-engine state |
 | `ScoreRecord` | 13 serializable summary fields | Defines the local persistence schema |
@@ -691,7 +692,7 @@ For the run on page 20, the controller saves attempts_used as 2 and result as wo
 
 # 5.3   Configuration and constants
 
-Project configuration is declared in `pyproject.toml`. It defines release 1.2.0, Python 3.12 to 3.14 compatibility, workspace packages, CLI and GUI executables, linting, type checking, tests, and optional dependencies. Online transport uses the pinned `httpx` and `websockets` packages. `.python-version` selects the development interpreter, while `uv.lock` fixes transitive versions for reproducible installation.
+The Python metadata declares v1.2.0 and Python 3.12 through 3.14. Its console commands are mastermind, mastermind-initialize and mastermind-retention. The desktop installer supplies the cipherboard wrapper. The browser application has its own JavaScript build. Online CLI requests use httpx and websockets.
 
 Runtime game configuration is represented by `GameConfig`, not an editable external file. The `__post_init__` method normalizes colours and rejects invalid colour counts, duplicate palette choices, unknown identifiers, illegal lengths, attempt limits, insufficient unique colours, and invalid time-bonus bounds. Presets are therefore executable, validated configuration rather than unverified text.
 
@@ -700,7 +701,7 @@ Runtime game configuration is represented by `GameConfig`, not an editable exter
 | Configuration concern | File or object | Validation point |
 |---|---|---|
 | Python/dependencies | `pyproject.toml`, `uv.lock` | `uv sync --frozen` |
-| Installable commands | project script entries | build/install verification |
+| Python commands | pyproject.toml scripts | Compare with installer wrappers |
 | Test/lint/type policy | `pyproject.toml` | pytest, Ruff, mypy |
 | Game rules | `GameConfig` and presets | dataclass construction |
 | Local score location | `CSVScoreStore.path` | parent creation on append/export |
@@ -743,7 +744,7 @@ A small application could put these choices directly inside the menu. That would
 
 # 5.5   Committing one turn
 
-The engine first rejects a terminal state and validates the secret and guess. It calculates feedback before constructing an attempt. Only after all checks succeed does it extend the tuple. The replacement object records a completion time for a terminal state.
+The engine first rejects any state other than ACTIVE and validates the secret and guess. It calculates feedback before constructing an attempt. Only after all checks succeed does it extend the tuple. The replacement object records a completion time for a terminal state.
 
 [[FIGURE:code_submit_guess.png|Figure 24. Win takes precedence over attempt exhaustion in submit_guess.]]
 
@@ -782,7 +783,7 @@ A higher score across different settings need not mean a harder puzzle was solve
 
 At terminal state, the CLI prints a status-specific message and score. It constructs `ScoreRecord.now(...)` with UTC timestamp, mode, difficulty, Code Maker, configuration summary, attempts, score version, and result. `CSVScoreStore.append` creates the parent directory, writes a header when needed, sanitizes spreadsheet-formula prefixes, flushes, and calls `fsync`.
 
-`read` verifies the header before parsing. Each malformed row is skipped with a runtime warning rather than preventing all valid rows from loading. Records are sorted deterministically. `export` writes the canonical header and validated records to a temporary sibling file, synchronizes it, and calls `os.replace`. If any exception occurs, it removes the temporary file and preserves the former destination.
+The read method checks the header and skips malformed rows with a warning. The export method writes the header and readable records to a temporary file beside the target, synchronises it and calls os.replace. A read error stops export before creating the temporary file. If writing fails, the handler attempts to remove that file and leaves the existing target in place.
 
 [[FIGURE:code_storage.png|Figure 26. Spreadsheet escaping at the write and display boundaries.]]
 
@@ -790,21 +791,21 @@ At terminal state, the CLI prints a status-specific message and score. It constr
 
 | Player types | Stored text | Displayed name |
 | --- | --- | --- |
-| =Ada | '=Ada | =Ada |
+| -Alex | '-Alex | -Alex |
 | '=Ada | ''=Ada | '=Ada |
 | Ada | Ada | Ada |
 
-The reader removes one protective apostrophe where a formula marker follows the leading apostrophes. It preserves genuine punctuation on a round trip through this writer. A file from another program may use different escaping conventions. Inspect imported data in a text viewer before opening it in a spreadsheet.
+The evaluator’s -Alex example displays as -Alex after a save and reload. The reader removes one protective apostrophe where a formula marker follows the leading apostrophes. It preserves genuine punctuation on a round trip through this writer. A file from another program may use different escaping conventions. Inspect imported data in a text viewer before opening it in a spreadsheet.
 
 # 5.8   Online workflows
 
-`OnlineCLI` organizes server-backed actions into numbered submenus. `OnlineClient` performs HTTP requests and refresh-token rotation. `ClientState` stores per-server state. `DuelConnection` handles real-time transport. The GUI and CLI use the same endpoints, accounts, ranking rules, and administrative checks. Browser layout and installation are outside terminal feature parity.
+`OnlineCLI` organizes server-backed actions into numbered submenus. `OnlineClient` performs HTTP requests and refresh-token rotation. `ClientState` stores per-server state. `DuelConnection` handles real-time transport. The CLI uses the same account service and server-side ranking rules as the browser. The online Play menu selects solo, practice or pass-and-play before difficulty. Local play offers a human Code Maker only under Custom.
 
 **Table 31. Online commands and authority**
 
 | GUI workflow | CLI equivalent | Authority and persistence |
 |---|---|---|
-| Solo, practice, Custom and pass-and-play | Play menu. Hidden human-secret entry | API creates and validates games |
+| Solo, practice, Custom and pass-and-play | Play menu with a secret prompt for pass-and-play | API creates and validates games |
 | History and resume | Paginated history. Open by game ID | Owner-only server history |
 | Daily puzzle | Official run, resume, practice and daily board | API enforces one official run per UTC day |
 | Friend challenge | Create, share code, play, creator results, revoke | Server checks challenge ownership |
@@ -815,15 +816,15 @@ The reader removes one protective apostrophe where a formula marker follows the 
 | Administration | Lists, summaries, flags, moderation, audit | Existing administrator grant and MFA required |
 | Rules and policies | Rules menu and readable published pages | Web origin supplies current policy text |
 
-## One client, two sources of truth
+## Where results are stored
 
-A guest can start a local match without a server. Once a player selects an account workflow, the server decides what that session may see and which scores qualify. An offline win cannot be promoted to an official result by copying the CSV into the application folder. Online commands use the server’s records.
+No account is needed for a local match. Once a player selects an account workflow, the server decides what that session may see and which scores qualify. An offline win cannot be promoted to an official result by copying the CSV into the application folder. Online commands use the server’s records.
 
 # 5.9   Sessions and recovery
 
-**Session handling.** The CLI keeps access tokens in memory and writes the refresh cookie, preferences, pending guesses, and room sequence cursors to a private per-server JSON file. POSIX permissions are 0600 for the file and 0700 for its directory. A cross-process lock avoids simultaneous refresh rotation. A second player uses a different `--state-dir`. Writes use a temporary file and atomic replacement. Server-generated secrets and MFA setup keys are not saved there.
+**Session handling.** The CLI keeps access tokens in memory and writes the refresh cookie, preferences, pending guesses, and room sequence cursors to a per-server JSON file. On POSIX, the client restricts its state directory to the owner and rejects state files with group or other permissions. A cross-process lock avoids simultaneous refresh rotation. A second player uses a different `--state-dir`. Writes use a temporary file and atomic replacement. Server-generated secrets and MFA setup keys are not saved there.
 
-**Network boundaries.** Remote origins require HTTPS unless the user explicitly enables a trusted development-network exception. Redirects are not followed. Email links may use either the configured API origin or the public issuer advertised by that API. The token is submitted only to the configured API. Issuer metadata is used to recognize the callback URL, not to grant authentication. Error text is stripped of terminal control characters before display.
+**Network boundaries.** The client accepts local loopback HTTP. Other HTTP origins require the explicit development override. Redirects are not followed. Email links may use either the configured API origin or the public issuer advertised by that API. The token is submitted only to the configured API. Issuer metadata is used to recognize the callback URL, not to grant authentication. Error text is stripped of terminal control characters before display.
 
 **Reliable mutations.** Before sending a guess, the client saves its idempotency key and body. A lost response leaves that record pending. `retry` sends the same key. A definite rejection clears the pending record so the player can correct the guess. Creation retries also retain their original key. `back` preserves a resumable game. Confirmed `abandon` ends it. Local CSV scores and server rankings remain separate records.
 
@@ -842,9 +843,9 @@ A retry and a corrected guess have different meanings. Reusing a key for a diffe
 
 # 5.10   Live rooms and privacy
 
-**Real-time rooms.** A short-lived one-use ticket authorizes the WebSocket. A receiver thread processes events while the main thread waits for input, and an independent heartbeat keeps presence alive. On reconnect, a fresh ticket and last durable sequence request replay. Opponent guesses remain private until the server permits disclosure. Consecutive reconnect failures are bounded, and leaving a room closes its threads and socket.
+**Real-time rooms.** A short-lived one-use ticket authorizes the WebSocket. While the main thread waits for input, the receiver thread processes events and sends a heartbeat about every ten seconds. On reconnect, a fresh ticket and last durable sequence request replay. Opponent guesses remain private until the server permits disclosure. A snapshot resets the failure counter. Four consecutive failures stop automatic retries. Closing the room signals the receiver and closes the socket.
 
-**Accessibility.** English and Traditional Chinese are selectable. Light, dark, and plain themes, pattern numbers, high contrast, and optional terminal sound adapt output without hiding letter identifiers. Motion is static. Analytics are disabled by default and only send allowlisted, consented event properties without guesses or secrets.
+**Accessibility.** The online settings menu offers English and Traditional Chinese, themes, patterns, high contrast and a terminal bell. These preferences also apply when launching local play from that menu. Analytics are disabled by default and only send allowlisted, consented event properties without guesses or secrets.
 
 ## Information visible to each participant
 
@@ -855,7 +856,7 @@ A retry and a corrected guess have different meanings. Reusing a key for a diffe
 | Unsolved secret | Needed for an offline comparison | Withheld during play |
 | Private guess | Used to draw the local board | Restricted by server disclosure rules |
 | Progress event | Updates the room view | Only the permitted public projection |
-| Session material | Retained by the client as needed | Never part of a score or room message |
+| Session material | Retained by the client as needed | Access and refresh credentials stay outside game records. |
 
 ## A reconnect example
 
@@ -863,7 +864,7 @@ Suppose a client has processed event 18 when its connection fails. It can reques
 
 # 6   Verification strategy
 
-The evidence covers the executable source at commit 86acdfb, the release baseline before this report revision. GitHub Actions ran the service-backed tests on Linux. A separate Windows run selected local tests, and a third exercise ran only the tests distributed in the extracted archive. The same cases appear in more than one run.
+The Linux reference run tested v1.2.0 at commit 8ea887c. A follow-up corrects the HTTP User-Agent to Cipherboard-CLI/1.2.0 and checks it against the project version. The game rules are unchanged. The separate Windows and archive runs overlap with the repository suite, so their totals should not be added.
 
 [[FIGURE:test_results.png|Figure 27. Repository test totals and the separate Windows coverage measurement.]]
 
@@ -871,7 +872,7 @@ The evidence covers the executable source at commit 86acdfb, the release baselin
 
 | Run | Selection | Outcome |
 | --- | --- | --- |
-| GitHub Actions 52771680443 | 68 API, 56 CLI, 52 core and 1 installer | 177 passed, no failures or skips |
+| GitHub Actions 52774931550 | 68 API, 56 CLI, 52 core and 1 installer | 177 passed, no failures or skips |
 | Windows 3.13.14 | Core, CLI and installer without live service files | 103 passed |
 | Extracted archive | Bundled test suite on each of three runtimes | 54 passed per runtime |
 
@@ -879,7 +880,7 @@ The 177 cases include tests of the online service. A passing installer test chec
 
 # 6.1   Test plan and evidence
 
-The plan combines black-box and white-box techniques. Black-box cases exercise menu choices, valid and invalid user inputs, visible feedback, stored records, and exports. White-box cases target every branch in validation, feedback, state transitions, scoring, and persistence. Temporary directories isolate file tests. Injected input and output isolate terminal tests. Deterministic random sources isolate generation tests.
+The plan combines black-box and white-box techniques. Black-box cases exercise menu choices, valid and invalid user inputs, visible feedback, stored records, and exports. White-box cases target branches in validation, feedback, state transitions, scoring and persistence. Coverage gaps are reported in section 6.8. Temporary directories isolate file tests. Injected input and output isolate terminal tests. Deterministic random sources isolate generation tests.
 
 **Table 35. Test levels and acceptance conditions**
 
@@ -888,11 +889,11 @@ The plan combines black-box and white-box techniques. Black-box cases exercise m
 | Import/configuration | Confirm environment and invariant construction | Import succeeds or stable error code appears |
 | Unit | Verify one rule independently | Exact feedback tuple, state, or score breakdown |
 | Integration | Verify components cooperate | Scripted CLI output and temporary CSV |
-| Constraint | Prove invalid data cannot corrupt state | Same attempt count after rejection |
+| Constraint | Check that rejection preserves state | Same attempt count after rejection |
 | System/output | Verify actual commands and artifacts | Exit code, table content, exported header |
-| Acceptance | Judge task completion from player perspective | Complete game without technical knowledge |
+| Acceptance | Check scripted tasks against criteria | Observe the expected outcome for each task |
 
-Pass criteria were defined before interpretation: all focused core and CLI tests pass. Ruff reports no findings. The mypy tool reports no errors. Accepted inputs produce the expected state. Rejected inputs preserve state. Persistence either succeeds completely or reports a recoverable warning.
+The pass criteria are observable. Accepted guesses update the board once. Rejected guesses leave it intact. Storage failures trigger a warning. Ruff and mypy check the code separately from the gameplay tests.
 
 ## Interpreting the test records
 
@@ -902,7 +903,7 @@ The stored verification summary identifies the revision and run. Application tes
 
 # 6.2   Launch and compatibility
 
-The revised ZIP was extracted into its own directory on Windows. The bundled tests ran in isolated environments with pytest. A separate run started the launcher as a subprocess from another directory with site packages disabled. That launch is a stronger check of independence from installed modules.
+The revised ZIP was extracted into its own directory on Windows. The bundled tests ran in isolated environments with pytest. The package test launches both the repository and extracted copies from another directory with isolated mode and site packages disabled. A second replay also checks score export. That launch is a stronger check of independence from installed modules.
 
 [[FIGURE:terminal_tests.png|Figure 28. Selected output from the local checks and extracted archive.]]
 
@@ -933,7 +934,7 @@ For each parameter choose the nearest invalid value, the first legal value and t
 
 Configuration tests construct every official preset and invalid boundary combinations. The expected result is either a normalized immutable object or a specific `DomainError`.
 
-**Table 38. Model validation results**
+**Table 38. Model construction and expected error codes**
 
 | Case | Input | Expected result | Result |
 |---|---|---|---|
@@ -1001,7 +1002,7 @@ for each secret and guess in the Cartesian product
 
 For a fixed secret and k exact positions, choose which k positions match and give each remaining position four incorrect choices. For k = 2 this is 6 × 4 × 4 = 96 guesses per secret, giving 60,000 pairs. This checks the distribution independently of the code.
 
-> Both feedback counts agreed for all 390,625 pairs. The check does not cover other lengths, terminal display or service behaviour. The included check_feedback.py repeats it.
+> Both feedback counts agreed for all 390,625 pairs. The check does not cover other lengths, terminal display or service behaviour. The repository script check_feedback.py repeats it.
 
 # 6.6   End-to-end local results
 
@@ -1050,7 +1051,7 @@ The Linux job measured the core package alone. Its coverage XML records 300 exec
 
 ## Where additional tests would help
 
-The local controller reached 90.28% and storage reached 91.73%. The online menu reached 44.54% in this subset. A scripted account workflow should test cancellation after an error, return from a room and a retry after losing a connection. These are priorities for the smaller run. Its 69.53% combined result cannot be compared directly with the full CI core-only percentage.
+In the Windows run, the local controller reached 90.28% and storage reached 91.73%. The online menu reached 44.54% in this subset. A scripted account workflow should test cancellation after an error, return from a room and a retry after losing a connection. These are priorities for the smaller run. Its 69.53% combined result cannot be compared directly with the full CI core-only percentage.
 
 # 6.9   Service integration
 
@@ -1065,11 +1066,11 @@ A separate test starts a real Uvicorn listener and connects two synchronous CLI 
 | Email link uses public issuer rather than internal Docker host | Sign-in succeeds through configured API. Unrelated origins rejected | Mocked transport and real-handler tests |
 | Creation response is lost | Retry uses the same idempotency key | Transport/controller regression |
 | Two guests submit duel guesses concurrently | Each accepted attempt occurs once. Private fields stay private | Real WebSocket test |
-| Refresh cookie rotates | New cookie saved atomically. Second process denied same session lock | Client-state test |
+| Refresh cookie rotates | Cookie survives restart. A second client cannot take the same lock. | Client-state test |
 | Guest exports account or ordinary user opens admin | Existing registered-account/grant checks reject request | Real-handler tests |
 | Compound leaderboard ties and pagination | Stable global ranks and private-profile exclusion | MongoDB query regression |
 
-These results establish important integration paths, not exhaustive proof of every menu sequence or every supported terminal. Broader scripted interaction coverage remains a priority in Section 8.2.
+These cases exercise selected endpoints and room events. They do not cover every terminal sequence. Section 8.2 identifies gaps.
 
 # 6.10   Acceptance results
 
@@ -1116,32 +1117,37 @@ If several players open high scores to look for a loss, try a more explicit hist
 
 # 7   Evaluation and revisions
 
-The supplied evaluation covered the launcher, rule package, command-line interface, tests and user manual. It found the data model strong and raised practical issues with execution, clarity and reporting. The following table connects each finding to a change visible in the released code or report.
+The evaluation reviewed an earlier submission. It rated data representation exemplary and identified usability and reporting gaps. The table maps all six recommendations to the released program. The separate peer comments are discussed in section 7.5.
 
 **Table 47. Changes prompted by the supplied evaluation**
 
 | Finding | Change | Verification |
 | --- | --- | --- |
-| Launcher failed without a package path | Resolve both source directories before import | Cross-folder launch and archive test |
-| Mechanical comments and unused features | Keep explanations at policy decisions and use the daily logic | Source inspection and daily challenge test |
-| Non-winners received ranks | Filter by outcome before the display limit | Three-match replay |
-| Names showed spreadsheet escapes | Reverse one protective prefix on read | Storage round-trip tests |
-| Manual and board differed | Print colour names, counts and feedback symbols | Actual v1.2.0 run |
-| Invalid Custom setup discarded input | Ask again for length only | Corrected setup in §7.2 |
-| Incomplete design evidence | Include typed relationships, algorithms and trace tables | Chapters 3 to 5 |
+| 1. Launcher failed outside a prepared environment | Resolve both source directories before import | Cross-folder launch and archive test |
+| 2. Excess comments and disconnected features | Explain key choices and connect offline daily play to option 8 | Feedback code, §4.4. Daily scoring, §4.7 |
+| 3a. Losses and quits ranked | Filter by outcome before the display limit | Three-match replay |
+| 3b. Escaped names on screen | Reverse one protective prefix on read | Storage round-trip tests |
+| 4. Manual and display differed | Map letters to colour names and show counts and symbols | Manual replay, §7.4 |
+| 5. Setup recovery and visible input | Retry length in place and warn before visible local entry | Sections 7.2 and 7.3 |
+| 6. Missing design evidence | Add classes, states, CSV schema and algorithm traces | Sections 3.7, 4.1, 4.3, 4.8, 4.9 and 5.1 |
 
 ## How to interpret the comparison
 
-The earlier behaviour comes from review notes. The current behaviour comes from the release source, recorded tests and new local runs. The earlier problems have not been recreated on an unverified historical checkout. This keeps the evidence for the original observation separate from the evidence for the correction.
+Option 2 keeps high scores. Option 8 opens the local daily puzzle. A win can earn up to 60 bonus points. DUEL, FRIEND_CHALLENGE and LeaderboardEligibility belong to the shared service model. They are used by the API, not extra offline menu choices. The two items under recommendation 3 address separate storage and display issues.
 
 # 7.1   Launching from another folder
 
 The evaluator reported a missing mastermind_cli module when the launcher was run directly. A shell with manually configured import paths can hide that failure. A student opening the file in a new environment has no reason to know the internal package layout.
 
-## How the launcher resolves its imports
+## Launcher imports and run function
 
 ```
-folder = Path(__file__).resolve().parent
+import sys
+from pathlib import Path
+
+
+def run() -> int:
+    folder = Path(__file__).resolve().parent
     root = folder if (folder / "apps/cli").is_dir() else folder.parents[1]
     for relative in ("apps/cli", "packages/mastermind_core"):
         path = str(root / relative)
@@ -1159,7 +1165,7 @@ folder = Path(__file__).resolve().parent
 | --- | --- | --- |
 | Extracted folder | apps/cli exists beside the launcher. | Use that folder. |
 | Repository submission | Packages are two levels above the launcher folder. | Use the repository root. |
-| Different working directory | Derive location from the launcher path. | No manual path variable is required. |
+| Different working directory | Derive location from the launcher path. | No manual PYTHONPATH setting is required. |
 
 ## Regression check
 
@@ -1185,13 +1191,13 @@ The first guess RRG is then rejected because the original no-repeats answer was 
 
 # 7.3   Protecting a shared secret
 
-The reviewer highlighted environments where the normal hidden-input prompt cannot suppress echo. The controller checks terminal capability and treats a getpass fallback warning as a reason to stop hidden entry. It prints a privacy warning before using the visible input path.
+The evaluation highlighted environments where the normal hidden-input prompt cannot suppress echo. The local controller checks terminal capability and treats a getpass fallback warning as a reason to stop hidden entry. It prints a privacy warning before using the visible input path.
 
 [[FIGURE:privacy.png|Figure 32. Redirected input with a demonstration secret. Blank lines are condensed.]]
 
 ## What the warning achieves
 
-The Code Maker can ask the other player to look away. The hand-off separates the prompt from the board with blank lines. A player can still scroll back. A transcript, recording or shared screen can preserve the sequence. For a private game, use a terminal that supports hidden input or keep the display out of sight.
+The Code Maker can ask the other player to look away. The local controller prints 40 newline characters before the hand-off message. A player can still scroll back. A transcript, recording or shared screen can preserve the sequence. The online secret prompt uses a separate input path. It does not implement this local warning. Use a terminal with hidden input for private play.
 
 **Table 50. Limitations of secret entry**
 
@@ -1209,7 +1215,7 @@ The manual previously described a richer board than the executable displayed. Th
 
 The first R is exact. The unmatched secret is B, R, G. The unmatched guess is R, B, Y. Each side contains one unused B and one unused R, giving two misplaced pegs. A player sees the counts without a positional mapping. Revealing which individual letters earned the white pegs would change the puzzle.
 
-The user manual should be checked against a recorded round whenever a prompt or column changes. The three-position game on page 20 is short enough to repeat in a classroom without depending on a random secret.
+A separate replay checked the manual’s example using Custom with six colours, length four, ten attempts, repeats allowed and a human maker. With secret RBYW, entering R B G Y gave two black pegs, one white and nine attempts remaining. This reproduces the manual’s sample row. The diagram above tests a different case.
 
 # 7.5   Peer review and design judgement
 
@@ -1270,24 +1276,24 @@ In IDLE, open the launcher and press F5. Use a normal terminal if a shared secre
 1. Enter `1` at the main menu.
 2. Enter a player name, or press Enter to use `Player`.
 3. Select Easy, Normal, Hard, Expert, or Custom.
-4. In Custom mode, answer every bounded prompt. For human Code Maker, check the privacy warning, enter the secret and hand over the device.
+4. In Custom mode, answer every bounded prompt. For a human Code Maker, check whether input is hidden. If a warning appears, shield the screen before entering the secret.
 5. Enter guesses using enabled letters. `RBGY`, `R B G Y`, `R,B,G,Y`, and `R-B-G-Y` are equivalent when those colours are enabled.
-6. In an interactive terminal, the letters appear in their matching colours. Set `NO_COLOR=1` before `cipherboard` when plain output is preferred.
+6. On a compatible terminal the letters can appear in colour. Set `NO_COLOR=1` before `cipherboard` when plain output is preferred.
 7. Read black as correct colour and position. Read white as correct colour but different position.
 8. Continue until the code is broken or attempts reach zero. Enter `quit` to abandon with zero score.
 
 ## Checking the outcome
 
-Use 2 for winning records, 7 for the latest matches and 4 to export all readable rows. Option 8 opens offline daily practice. Option 6 requires the online service. To leave, enter 5 at the main menu.
+Use 2 for wins, 7 for recent matches and 4 to export readable rows. Option 8 opens offline daily practice. Option 6 requires the online dependencies and service. With Python alone it displays an installation message. To leave, enter 5 at the main menu.
 
 # 7.8   Installation and support
 
 ## Desktop installation
 
-1. Extract the macOS or Windows release archive and run its installer. Signing and notarization remain separate packaging work. This report does not certify an unsigned download as signed.
-2. Choose the installation destination when prompted. The installer reports the GUI, CLI, service helper, bundled runtime, and supporting files it installs.
+1. Extract the desktop archive and run Install Cipherboard.command on macOS or Install Cipherboard.cmd on Windows. Desktop services require Docker Desktop.
+2. Choose the installation destination when prompted. The installer builds the service containers, creates launchers and writes INSTALLATION.txt.
 3. Open `RELEASE.txt` in the extracted archive when build provenance is required. The release package identifies v1.2.0 and its full source commit.
-4. Start the GUI from the Applications folder or Start menu for a graphical game.
+4. Open Cipherboard.app in the chosen macOS folder or the Windows Start menu shortcut.
 5. Open Terminal, PowerShell, or Command Prompt and enter `cipherboard` for the CLI.
 6. For online features, start the services with `cipherboard-services start`, confirm with `cipherboard-services status`, inspect with `cipherboard-services logs`, and stop with `cipherboard-services stop`.
 
@@ -1302,7 +1308,7 @@ Use 2 for winning records, 7 for the latest matches and 4 to export all readable
 
 ## Connecting online
 
-Start the installed services before opening option 6, or use `cipherboard --online` directly. In development, start `docker compose up -d mongo redis mailpit api` and run `uv run python -m mastermind_cli --online`. Hosted deployments need `--api-url https://api.example.com --product-origin https://play.example.com`. Use the actual service origins, not the example names.
+Start the installed services before choosing option 6 or running `cipherboard --online`. In development, start `docker compose up -d mongo redis mailpit api web` and run `uv run python -m mastermind_cli --online`. Hosted deployments need `--api-url https://api.example.com --product-origin https://play.example.com`. Use the actual service origins, not the example names.
 
 For an offline assessment, a failed service connection does not require a reinstall. Return to the local menu and use option 1. For a support report, include the chosen action, platform, version and visible error. Exclude session files, private guesses, account links and personal data.
 
@@ -1326,13 +1332,13 @@ The strongest evidence concerns the matching calculation, which was checked over
 
 # 8.1   Efficiency and trade-offs
 
-The program's principal strengths are correctness, modularity, and failure handling. Duplicate-safe feedback is linear in code length. Game objects are immutable. Scoring is auditable and versioned. Storage uses canonical fields and atomic export and offline play has no network requirement. Online play reuses server authentication, authorization, persistence, and scoring instead of implementing a second set of rules. The shared core also prevents rule divergence between CLI and GUI.
+The program's principal strengths are correctness, modularity, and failure handling. Duplicate-safe feedback is linear in code length. Game objects are immutable. Scoring is auditable and versioned. Storage uses canonical fields and atomic export and offline play has no network requirement. Online play reuses server authentication, authorization, persistence, and scoring instead of implementing a second set of rules. The shared core reduces the risk of inconsistent feedback. The local daily bonus is applied separately.
 
 **Efficiency evaluation.** The implementation reduces unnecessary comparison and file-writing work while preserving validation and saved-result integrity. Let `n` represent code length, `a` the number of accepted attempts, and `m` the number of stored scores. These comparisons describe the work performed by the code. No timing improvement was measured.
 
 **Linear feedback processing.** The feedback function scans corresponding pegs once, removes exact matches, and builds colour counters for the unmatched pegs. Counter intersection limits each colour to the number available in both sequences. This takes expected `O(n)` time and `O(n)` temporary space, avoiding the quadratic worst-case work of repeatedly searching a remaining list for each misplaced peg. With only three to six positions, the immediate benefit is a clear, duplicate-safe algorithm. The linear structure also scales more predictably if longer codes are introduced.
 
-**Incremental score saving.** A completed game appends one summary row rather than reading, sorting, and rewriting the entire score history. For a fixed-size record, the amount of application-level data processed by this save path does not grow with `m`. Loading and sorting are deferred until scores are viewed or exported. The explicit flush and `fsync` remain necessary durability costs, so a shorter code path is not treated as proof of lower disk latency.
+**Incremental score saving.** A completed game appends one summary row rather than reading, sorting, and rewriting the entire score history. For a fixed-size record, the amount of application-level data processed by this save path does not grow with `m`. Viewing scores, opening recent matches and exporting all trigger a read and sort. The explicit flush and `fsync` remain necessary durability costs, so a shorter code path is not treated as proof of lower disk latency.
 
 **Controlled history costs.** Adding an immutable attempt copies the existing tuple of references, an `O(a)` operation. Rendering the full board takes `O(a * n)` work per accepted guess. Both remain small under the current limit of 20 attempts. Reprinting only a new row could reduce repeated terminal output, but retaining the full history improves readability in terminals without cursor controls. This is a deliberate usability trade-off rather than a reason to remove immutable state or validation.
 
@@ -1347,7 +1353,7 @@ The program's principal strengths are correctness, modularity, and failure handl
 
 # 8.2   Limitations and next steps
 
-**Next efficiency improvement.** The main growth-dependent cost is the score reader: it materializes all valid records and sorts them in `O(m log m)` time with `O(m)` storage, even though the menu displays at most 20 results per board. A separate streaming top-20 query could retain the best records in a bounded heap, reducing selection to `O(m log 20)` time and `O(20)` retained records. It would still scan the entire CSV and preserve malformed-row warnings, ranking tie-breaks, and formula protection. Full sorted export would retain its separate all-record path. This is proposed work. The current reader still loads and sorts the full history.
+**Next efficiency improvement.** The main growth-dependent cost is the score reader: it materializes all valid records and sorts them in `O(m log m)` time with `O(m)` storage, even though the menu displays at most 20 results per board. A streaming query could keep one heap of 20 wins for each board. Selecting ordinary and daily winners would cost O(m log 20) time with space for at most 40 records. It would still scan the entire CSV and preserve malformed-row warnings, ranking tie-breaks, and formula protection. Full sorted export would retain its separate all-record path. This is proposed work. The current history view also sorts by timestamp after reading the ranked records.
 
 ## Priorities for the next iteration
 
@@ -1388,7 +1394,7 @@ Use the revised ZIP to assess local programming and the service tests to assess 
 
 ## Project evidence
 
-The primary sources are the v1.2.0 repository, the supplied evaluation of the launcher and manual, the recorded peer responses, and the test artefacts for the revision identified in section 6. The complete release includes an editable Word report, this fixed-layout copy and the program archives.
+The primary sources are the v1.2.0 repository, Evaluation_Chan_Yu_Shing.docx, the recorded peer responses, and the test artefacts for the revision identified in section 6. The complete release includes an editable Word report, this fixed-layout copy and the program archives.
 
 ## Background reading
 
@@ -1446,9 +1452,10 @@ A reader can check the key claims with the school archive alone. The independent
 
 ```
 uv run python docs/sba/mastermind-game-system-report/check_feedback.py
+uv run python docs/sba/mastermind-game-system-report/check_examples.py
 uv run pytest tests/core tests/cli/test_submission.py
 ```
 
-The first command checks the finite space in section 6.5. The second checks the core and the package boundary. For the full test environment, follow .github/workflows/ci.yml with the test services enabled. The reference run is GitHub Actions 52771680443. Its coverage.xml and python-test-results.xml distinguish executed branches from passing examples.
+The first script checks all 390,625 pairs in section 6.5. The second checks presets, score arithmetic, CSV fields, ranking and validation examples against the code. The pytest command checks the core and the archive. For service tests, see .github/workflows/ci.yml. The reference results are in run 52774931550.
 
 The master archive includes MANIFEST-SHA256.txt. Verify the selected entries against that file and check RELEASE.txt inside the installer for the source revision. The release tag is v1.2.0.

@@ -1,8 +1,8 @@
 {
   "version": "v1.2.0",
   "date": "30 December 2026",
-  "tested_commit": "86acdfb65cc808e71e2787f74558a7522545881c",
-  "ci_run": "https://github.com/therealcustomtea/ICT-SBA/actions/runs/52771680443",
+  "tested_commit": "8ea887c89b401f0b9aa50f601eccad4eef9b9274",
+  "ci_run": "https://github.com/therealcustomtea/ICT-SBA/actions/runs/52774931550",
   "tests": 177,
   "tests_by_area": {
     "api": 68,
@@ -39,5 +39,6 @@
     "3.13.14": 54,
     "3.14.7": 54
   },
-  "feedback_pairs": 390625
+  "feedback_pairs": 390625,
+  "release_recheck": "The HTTP client version header and its regression assertion were updated after the reference run. The local subset and extracted archive tests were repeated."
 }

@@ -44,9 +44,9 @@ DETAILS = [
 ]
 SUMMARY = """# Executive summary
 
-Mastermind asks a player to recover a hidden sequence of colours from limited feedback. The key programming problem is how to credit a colour exactly once when it appears several times. The game must also reject invalid guesses without charging a turn and preserve a reliable record of the result.
+Mastermind asks a player to recover a hidden sequence of colours from limited feedback. Each peg can earn credit only once, even when a colour occurs several times. The game must also reject invalid guesses without charging a turn and preserve a reliable record of the result.
 
-The v1.2.0 submission runs locally from an extracted Python archive. Four presets and a configurable game support computer and human Code Makers. Recent matches include every recorded outcome, while high scores rank wins. A separate local daily challenge rewards speed without changing the ordinary score.
+The v1.2.0 submission runs locally from an extracted Python archive. Local presets use a computer Code Maker. Custom also supports a human. History displays the latest 20 readable matches and calculates the win rate over the entire readable history. Only wins earn a rank. A separate local daily challenge rewards speed without changing the ordinary score.
 
 ## Principal findings
 
@@ -55,8 +55,8 @@ The v1.2.0 submission runs locally from an extracted Python archive. Four preset
 | Question | Evidence |
 | --- | --- |
 | Are the feedback counts correct? | Both counts agreed with an independent calculation for all 390,625 pairs of four-position codes drawn from five colours. |
-| Can a new installation run the game? | The extracted archive passed 54 tests per interpreter on three Python versions. A direct launch also succeeded with site packages disabled. |
-| Does the wider system work? | All 177 tests passed in the service-backed run. Its core measurement covered 300 executable statements and 74 branches. |
+| Can the extracted game run locally? | The extracted archive passed 54 tests per interpreter on three Python versions. A direct launch also succeeded with site packages disabled. |
+| What did the repository tests cover? | All 177 tests passed in the service-backed run. Its core measurement covered 300 executable statements and 74 branches. |
 | What remains uncertain? | The local score file is editable. Human privacy depends on the terminal. New-player usability has not been measured in a participant study. |
 
 ## How to use this report
@@ -209,6 +209,8 @@ def paragraph(s, kind, z, head=False):
     if head:
         face = "Strong"
     label = escape(text(s))
+    if s.startswith('`"'):
+        label = label.replace(" ", "&#160;")
     if s.startswith("**") and "**" in s[2:]:
         strong = text(s.split("**")[1])
         label = label.replace(escape(strong), "<b>" + escape(strong) + "</b>", 1)

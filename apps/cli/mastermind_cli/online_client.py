@@ -178,7 +178,7 @@ class OnlineClient:
                 timeout=15,
                 follow_redirects=False,
                 transport=transport,
-                headers={"Accept": "application/json", "User-Agent": "Cipherboard-CLI/1.1"},
+                headers={"Accept": "application/json", "User-Agent": "Cipherboard-CLI/1.2.0"},
             )
         except BaseException:
             self.state.release_session()
