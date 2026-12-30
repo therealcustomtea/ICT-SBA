@@ -7,7 +7,7 @@ This directory contains the submission-ready, CLI-centred HKDSE ICT School-based
 - [Report source](report_source.md) — inspectable 11,600-word manuscript.
 - [Generated figures](assets) — 22 architecture, flow, code, test, and evaluation visuals.
 
-The report identifies the candidate as **CHAN, YU SHING**, candidate number **Student ID s202101127**, of **CCC Ming Kei College**. Signatures and the declaration date remain blank for completion before formal submission.
+The report identifies the candidate as **CHAN, YU SHING**, candidate number **Student ID s202101127**, of **CCC Ming Kei College**. The executive summary follows the cover.
 
 ## Reproducing the report
 
@@ -26,4 +26,4 @@ python build_report.py \
   --page-map page-map.json
 ```
 
-The committed PDF was rendered from the final DOCX and inspected page by page. The final audits resolved all 96 headings in the contents map, found zero automated document accessibility issues, and confirmed that every table cell survived PDF rendering. The manuscript includes offline and online CLI design, a GUI workflow mapping, real API/WebSocket evidence, a user manual, evaluation, and future improvements.
+The PDF and Word reports share a 96-entry contents map. The manuscript includes offline and online CLI design, a GUI workflow mapping, real API/WebSocket evidence, a user manual, evaluation, and future improvements.

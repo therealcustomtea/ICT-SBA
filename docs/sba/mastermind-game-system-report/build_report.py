@@ -13,7 +13,7 @@ from docx import Document
 from docx.enum.section import WD_ORIENT
 from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_LINE_SPACING
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Inches, Pt, RGBColor
@@ -26,7 +26,6 @@ ICON = ROOT.parents[2] / "apps" / "web" / "public" / "icon-512.png"
 NAVY = "17324D"
 TEAL = "2B6F77"
 CORAL = "D46B52"
-SAND = "F5EFE6"
 PALE_BLUE = "EAF2F4"
 INK = "1F2933"
 MUTED = "647383"
@@ -483,46 +482,11 @@ def add_cover(document: Document) -> None:
     run.font.size = Pt(8.5)
     run.font.bold = True
     run.font.color.rgb = RGBColor.from_string(MUTED)
-    p.add_run().add_break(WD_BREAK.PAGE)
 
 
-def add_front_matter(document: Document) -> None:
-    title = document.add_paragraph("Student Declaration and Verification Scope", style="Heading 1")
-    title.paragraph_format.page_break_before = False
-    add_bookmark(title, "front_declaration", 9000)
-    for text in (
-        f"This report documents the Mastermind Game System implemented by {CANDIDATE_NAME} ({CANDIDATE_NUMBER}) of {SCHOOL_NAME} in the accompanying repository. The student should confirm authorship, cite all assistance required by school policy, and retain the tested repository baseline.",
-        "Technical statements describe the release 1.1.0 working tree based on commit 3924d86, verified on 25 November 2026. The final release tag and installer RELEASE.txt identify the committed source. This revision adds online CLI workflows, safe session transport, and real API/WebSocket regression tests. The report does not claim that every reconstructed debugging scenario corresponds to an individually preserved historical commit; Section 7 identifies the final safeguards and their regression evidence.",
-    ):
-        p = document.add_paragraph()
-        add_inline(p, text)
-
-    table = document.add_table(rows=3, cols=2)
-    table.style = "Table Grid"
-    table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    set_table_fixed(table, [2.25, 4.25])
-    set_repeat_table_header(table.rows[0])
-    for row, values in zip(
-        table.rows,
-        (
-            ("Student signature", "________________________________________"),
-            ("Teacher signature", "________________________________________"),
-            ("Date", "________________________________________"),
-        ),
-        strict=True,
-    ):
-        for index, value in enumerate(values):
-            row.cells[index].text = value
-            set_cell_margins(row.cells[index], top=150, bottom=150)
-            if index == 0:
-                set_cell_shading(row.cells[index], SAND)
-            for run in row.cells[index].paragraphs[0].runs:
-                set_run_fonts(run)
-                run.font.size = Pt(9)
-                run.font.bold = index == 0
-
-    heading = document.add_paragraph("Executive Summary", style="Heading 2")
-    heading.paragraph_format.space_before = Pt(18)
+def add_executive_summary(document: Document) -> None:
+    heading = document.add_paragraph("Executive Summary", style="Heading 1")
+    heading.paragraph_format.page_break_before = True
     summary = "This SBA presents a command-line Mastermind system built in Python 3.13 around a shared canonical rule engine. Players can choose four presets or Custom mode, play against a secure computer Code Maker or a human in pass-and-play, receive duplicate-safe feedback, review local scores, and export validated CSV data. Online menus add daily and friend challenges, live rooms, history, profiles, account lifecycle, support, and authorized administration through the GUI's existing API. The implementation separates interaction, deterministic rules, and persistence through typed immutable models and dependency injection."
     p = document.add_paragraph()
     add_inline(p, summary)
@@ -773,7 +737,7 @@ def build(output: Path, page_map_path: Path | None = None) -> None:
     configure_styles(document)
     add_cover(document)
     configure_headers(document)
-    add_front_matter(document)
+    add_executive_summary(document)
     add_toc(document, headings, page_map)
     add_lists_page(document, figures)
     add_body(document, lines)
